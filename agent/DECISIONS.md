@@ -69,3 +69,6 @@ Multi-page PDF → PNG/JPEG produces one file per page, which does not fit the o
 
 ## D-022 (2026-12-20) Release version 2.0.0
 The specification targets "1.0.0", but the previous application already published `v1.0.0` to `v1.1.0` (May 2026) from this repository. Reusing 1.0.0 would collide with an existing tag and sort below v1.1.0 for current users. The owner chose 2.0.0. Earlier entries that say "1.0.0" mean this release. The branch keeps its name `rebuild/v1.0.0`; the construction-kit specs and the M0 audit are left as written.
+
+## D-023 (2026-12-20) FFmpeg builds differ by target (correction to D-013)
+D-013 called every pinned FFmpeg a BtbN build, which was only verified on Linux x86_64. Reading every binary's version string and configure line shows: BtbN on Linux x86_64/arm64 and Windows arm64; gyan.dev "essentials" on Windows x64; evermeet.cx (tessus) on macOS Intel; macOS Apple Silicon unnamed and configured without `--enable-version3` (GPL-2.0-or-later). None uses `--enable-nonfree`. The manifest now records `build` per target and docs/ENGINES.md lists them. Consequence: the release's GPL corresponding-source offer must cover each of these builds, not one BtbN tree.

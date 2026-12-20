@@ -1,7 +1,7 @@
 {
  "bomFormat": "CycloneDX",
  "specVersion": "1.5",
- "serialNumber": "urn:uuid:61a8f578-3e72-52f8-b7f5-c19213cdf012",
+ "serialNumber": "urn:uuid:d11cb342-4215-54bf-bf11-8b56393f762f",
  "version": 1,
  "metadata": {
   "component": {
@@ -11137,7 +11137,7 @@
   {
    "type": "application",
    "name": "ffmpeg",
-   "version": "FFmpeg 9.0.x static build (BtbN 'ffbuild', --enable-gpl --enable-version3, no nonfree)",
+   "version": "FFmpeg 9.0.x static builds (--enable-gpl, no nonfree); the builder differs per target, see each target's build",
    "licenses": [
     {
      "expression": "GPL-3.0-or-later"
@@ -11146,7 +11146,7 @@
    "externalReferences": [
     {
      "type": "vcs",
-     "url": "https://ffmpeg.org/releases/ (tag n9.0.2); build scripts https://github.com/BtbN/FFmpeg-Builds"
+     "url": "https://ffmpeg.org/releases/ ; build recipes per target: BtbN https://github.com/BtbN/FFmpeg-Builds , gyan.dev https://www.gyan.dev/ffmpeg/builds/ , evermeet.cx https://evermeet.cx/ffmpeg/"
     }
    ],
    "properties": [

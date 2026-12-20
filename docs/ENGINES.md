@@ -50,10 +50,11 @@ in `fixtures/files` and is run by `crates/ufc-core/tests/routes.rs`.
 | --- | --- |
 | Version | 9.0.2 static build (9.0 on macOS arm64, 9.0.1 on Windows arm64: see the manifest notes) |
 | Build differences | The Windows arm64 build is configured without libvpx and libaom. WebM output there uses SVT-AV1 instead of VP9 (the job warns); every route still passes. |
-| Configuration | `--enable-gpl --enable-version3`, no `--enable-nonfree`; codecs include libx264, libx265, libvpx, libsvtav1, libaom, libmp3lame, libopus, libvorbis, libwebp |
-| Licence | **GPL-3.0-or-later** (as configured). Text: `licenses/GPL-3.0.txt`, installed as `engines/licenses/ffmpeg-GPL-3.0.txt` |
-| Obtained from | The `imageio-ffmpeg` 0.8.2 wheels on PyPI (the wrapper is BSD-2-Clause; only the `ffmpeg` executable is used). The Linux x86_64 binary identifies itself as BtbN FFmpeg-Builds `n9.0.2-17-g2a571b6068-20260930` |
-| Upstream source | <https://ffmpeg.org/releases/> and <https://git.ffmpeg.org/ffmpeg.git> (commit `2a571b6068`); build recipes <https://github.com/BtbN/FFmpeg-Builds> |
+| Builds | The wheels carry builds from different builders (read from each binary's version string and configure line): Linux x86_64 and arm64 and Windows arm64 are BtbN FFmpeg-Builds; Windows x64 is gyan.dev's "essentials" build; macOS Intel is evermeet.cx's build; the macOS Apple Silicon binary does not name its builder. `engines/manifest.toml` records each as `build`. |
+| Configuration | `--enable-gpl`, never `--enable-nonfree`. Every build except macOS Apple Silicon also has `--enable-version3`. Codecs include libx264, libx265, libsvtav1, libmp3lame, libopus, libvorbis and libwebp, plus libvpx everywhere except Windows arm64 |
+| Licence | **GPL-3.0-or-later** as configured; the macOS Apple Silicon build is GPL-2.0-or-later, which may be distributed under GPLv3. Text: `licenses/GPL-3.0.txt`, installed as `engines/licenses/ffmpeg-GPL-3.0.txt` |
+| Obtained from | The `imageio-ffmpeg` 0.8.2 wheels on PyPI (the wrapper is BSD-2-Clause; only the `ffmpeg` executable is used). See *Builds* for each binary's origin |
+| Upstream source | <https://ffmpeg.org/releases/> and <https://git.ffmpeg.org/ffmpeg.git>. Build recipes: <https://github.com/BtbN/FFmpeg-Builds>, <https://www.gyan.dev/ffmpeg/builds/>, <https://evermeet.cx/ffmpeg/>. The GPL source offer for a release must cover each build's FFmpeg source and its statically linked libraries |
 | Pinned in | `engines/manifest.toml`: wheel URL, size and SHA-256, plus the SHA-256 of the extracted executable |
 
 How UFC runs it: always with explicit `-i <file>` inputs, an explicit output

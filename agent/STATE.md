@@ -50,6 +50,16 @@ Commands (from the repository root):
   - windows-11-arm: every route passed with the bundled engines, including the 7 WebM routes, now encoded as AV1.
   - The new fallback test failed: it expected VP8 where that build has no libvpx at all. Test bug, fixed in the next commit.
   - Other jobs were cancelled by the next push.
+- Run 50663446169 (755325f, v2.0.0):
+  - All 7 test jobs passed.
+  - Linux `.deb` and AppImage passed the smoke test: bundled FFmpeg and Pandoc found, 565/605 routes usable (the other 40 are LibreOffice and experimental).
+  - macOS `.app` passed the same check; the `.dmg` was built but not smoke-tested.
+  - The Windows smoke test hung: Git Bash rewrote the NSIS `/S` switch, so the installer waited at its dialog. The run was cancelled.
+- Run 50670904575 (da6fd2e): all tests passed. The Windows installer no longer hung, but installed to its default folder. Installers were uploaded.
+- Run 50676171632 (7b62409):
+  - All tests passed; Linux and macOS packages passed.
+  - Windows NSIS passed the whole check: silent install, bundled engines found, context-menu verb registered, uninstall removed it.
+  - Windows MSI timed out: the unquoted `/l*v` switch was lost and msiexec opened its usage dialog. Fixed in the next commit.
 
 ## Blockers and things not verifiable here
 1. **Version number: resolved.** The owner chose 2.0.0 (the legacy app used `v1.0.0` to `v1.1.0`). Manifests, lock files, the CLI and docs say 2.0.0 (D-022).

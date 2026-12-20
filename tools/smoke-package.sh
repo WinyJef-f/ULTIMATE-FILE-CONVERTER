@@ -79,11 +79,13 @@ for exe in "$BUNDLE"/nsis/*-setup.exe; do
 done
 for msi in "$BUNDLE"/msi/*.msi; do
   log="$(cygpath -w "$WORK/msi.log" 2>/dev/null || echo "$WORK/msi.log")"
-  run msiexec.exe //i "$(cygpath -w "$msi")" //qn //l*v "$log"
-  installed=$(reg.exe query 'HKLM\Software\Classes\*\shell\UltimateFileConverter\command' //ve | sed -n 's/.*REG_SZ *"\(.*\.exe\)".*/\1/p')
+  # Verbatim switches, and '/l*v' quoted: unquoted, the * is a glob and the
+  # switch vanished, so msiexec showed its usage dialog and waited.
+  run env MSYS_NO_PATHCONV=1 msiexec.exe /i "$(cygpath -w "$msi")" /qn '/l*v' "$log"
+  installed=$(env MSYS_NO_PATHCONV=1 reg.exe query 'HKLM\Software\Classes\*\shell\UltimateFileConverter\command' /ve | sed -n 's/.*REG_SZ *"\(.*\.exe\)".*/\1/p')
   test -n "$installed" || { echo "MSI did not register the context-menu verb" >&2; exit 1; }
   check_doctor msi "$(cygpath -u "$installed")"
-  run msiexec.exe //x "$(cygpath -w "$msi")" //qn
+  run env MSYS_NO_PATHCONV=1 msiexec.exe /x "$(cygpath -w "$msi")" /qn
   if reg.exe query 'HKLM\Software\Classes\*\shell\UltimateFileConverter' > /dev/null 2>&1; then
     echo "context-menu verb left behind after MSI uninstall" >&2
     exit 1

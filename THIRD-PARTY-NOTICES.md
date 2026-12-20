@@ -12,9 +12,9 @@ application, unmodified, and run as child processes. Their licences
 grant you the rights to their corresponding source code, which the
 release page provides (see docs/ENGINES.md).
 
-### ffmpeg: FFmpeg 9.0.x static build (BtbN 'ffbuild', --enable-gpl --enable-version3, no nonfree)
+### ffmpeg: FFmpeg 9.0.x static builds (--enable-gpl, no nonfree); the builder differs per target, see each target's build
 
-Licence: GPL-3.0-or-later. Source: https://ffmpeg.org/releases/ (tag n9.0.2); build scripts https://github.com/BtbN/FFmpeg-Builds
+Licence: GPL-3.0-or-later. Source: https://ffmpeg.org/releases/ ; build recipes per target: BtbN https://github.com/BtbN/FFmpeg-Builds , gyan.dev https://www.gyan.dev/ffmpeg/builds/ , evermeet.cx https://evermeet.cx/ffmpeg/
 
 <details><summary>GPL-3.0.txt</summary>
 

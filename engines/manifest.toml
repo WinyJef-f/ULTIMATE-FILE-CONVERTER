@@ -7,12 +7,13 @@
 schema = 1
 
 [engine.ffmpeg]
-description = "FFmpeg 9.0.x static build (BtbN 'ffbuild', --enable-gpl --enable-version3, no nonfree)"
+description = "FFmpeg 9.0.x static builds (--enable-gpl, no nonfree); the builder differs per target, see each target's build"
 licence = "GPL-3.0-or-later"
-source = "https://ffmpeg.org/releases/ (tag n9.0.2); build scripts https://github.com/BtbN/FFmpeg-Builds"
+source = "https://ffmpeg.org/releases/ ; build recipes per target: BtbN https://github.com/BtbN/FFmpeg-Builds , gyan.dev https://www.gyan.dev/ffmpeg/builds/ , evermeet.cx https://evermeet.cx/ffmpeg/"
 carrier = "imageio-ffmpeg 0.8.2 (BSD-2-Clause wrapper; only the ffmpeg executable is used)"
 
 [engine.ffmpeg.target.x86_64-unknown-linux-gnu]
+build = "BtbN FFmpeg-Builds n9.0.2-17-g2a571b6068-20260930 (GPLv3)"
 url = "https://files.pythonhosted.org/packages/5d/14/3b70aad546d18016d41ab45f41046ea0ab857a9b353fdf12f3f07a7a6f15/imageio_ffmpeg-0.8.2-py3-none-manylinux_2_28_x86_64.whl"
 sha256 = "4749aa8d7c46c0c194373e97d0dba0b8cee66cd1c4fcea84a91ac37d46f79dc1"
 size = 67998765
@@ -21,6 +22,7 @@ member_sha256 = "0d709a0bed1a43f24cd2c420878c63afea4580671b6949ad19ed124572f3bc3
 member_size = 172692552
 
 [engine.ffmpeg.target.aarch64-unknown-linux-gnu]
+build = "BtbN FFmpeg-Builds n9.0.2-17-g2a571b6068-20260930 (GPLv3)"
 url = "https://files.pythonhosted.org/packages/1f/bb/215ed2738b3bc7ecfd2021d6017fcecfdd596615ff2ee4316e04ddd34868/imageio_ffmpeg-0.8.2-py3-none-manylinux_2_28_aarch64.whl"
 sha256 = "adc2265a001ea60b92b11898c01e47a4d1f3ff8443d7d5992c8e907dbfe8da92"
 size = 60956994
@@ -29,6 +31,7 @@ member_sha256 = "0b0b5ac30495b4e07ce1321b8d58200f901f57782884a8b6b264c7528c2c9e7
 member_size = 130865896
 
 [engine.ffmpeg.target.x86_64-apple-darwin]
+build = "evermeet.cx 9.0.2-tessus (GPLv3)"
 url = "https://files.pythonhosted.org/packages/9a/ba/3fec33193ac1ac28eb1a096d753955fa1db6cb09affc9eb935f3f6abbb2f/imageio_ffmpeg-0.8.2-py3-none-macosx_10_13_x86_64.whl"
 sha256 = "f9cbd6416cf0238f0e94167d91b3326b22d4588eeae1fd788c2e7cac9fc0c7c5"
 size = 26974745
@@ -37,6 +40,7 @@ member_sha256 = "a45b462cf91ed89148ae218c4577e30896485d7a6792c3673bcf5f823fa01b6
 member_size = 80827688
 
 [engine.ffmpeg.target.aarch64-apple-darwin]
+build = "9.0, builder not named in the binary; configured without --enable-version3 (GPLv2-or-later)"
 url = "https://files.pythonhosted.org/packages/dc/4d/6dd3d55215c69761ffcdd5042ac761cc8b70f2777f363e0e7850336523d0/imageio_ffmpeg-0.8.2-py3-none-macosx_12_0_arm64.whl"
 sha256 = "113f7c0b6ea4bbc67005ddb0d8b63ed27a35b01c13c79ea9c459442f627aa4f3"
 size = 22625837
@@ -46,6 +50,7 @@ member_size = 52070376
 note = "upstream wheel ships 9.0 for this target"
 
 [engine.ffmpeg.target.x86_64-pc-windows-msvc]
+build = "gyan.dev 9.0.2-essentials_build (GPLv3)"
 url = "https://files.pythonhosted.org/packages/d9/07/73b19acba7237928a8199c5526d9370b842bf51db457c4cbe835d7d2b9cd/imageio_ffmpeg-0.8.2-py3-none-win_amd64.whl"
 sha256 = "c5d528e1daa9c17c71d7a600c31e1a0983ca739a20dd014159b2b7431b0b1ea7"
 size = 38893844
@@ -54,6 +59,7 @@ member_sha256 = "3256173f3f8bffd7df12227c68adf68025edb1832273a9530688a7bb1ed8ede
 member_size = 105423872
 
 [engine.ffmpeg.target.aarch64-pc-windows-msvc]
+build = "BtbN FFmpeg-Builds n9.0.1-11-ge47273f4d9-20260831 (GPLv3; no libvpx, no libaom)"
 url = "https://files.pythonhosted.org/packages/7f/d3/577da0f5ad1f7baec1e7c2052bf6a837de4799b634754a36374348da0184/imageio_ffmpeg-0.8.2-py3-none-win_arm64.whl"
 sha256 = "bfff5584740caa1e84375f53d3e7dc2dd12051d5c56e3bc3611c76c6e2300c76"
 size = 37500044
