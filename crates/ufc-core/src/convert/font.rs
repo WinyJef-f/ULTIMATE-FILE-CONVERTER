@@ -35,7 +35,11 @@ pub fn register(routes: &mut Vec<Route>) {
                 .describe(format!("Repackages the font tables from {from} into {to} unchanged.{note}"))
                 .fidelity(Fidelity::Lossless)
                 .validate(Validation::FontParse)
-                .fixture(from)
+                .fixture(match (from, to) {
+                    ("woff", "otf") => "woff-cff",
+                    ("woff2", "otf") => "woff2-cff",
+                    _ => from,
+                })
                 .cost(3)
                 .build(),
         );

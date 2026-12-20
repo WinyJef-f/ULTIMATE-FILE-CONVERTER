@@ -98,5 +98,15 @@ fn convert(ctx: &Ctx) -> Result<()> {
     args.push("--".into());
     args.push(ctx.input.as_os_str().into());
     (ctx.progress)(None);
-    process::run_engine(pandoc, &args, ctx.work_dir, ctx.cancel, |_| {}, |_| {}).map(|_| ())
+    process::run_engine(pandoc, &args, ctx.work_dir, ctx.cancel, |_| {}, |_| {}).map(|_| ()).map_err(|e| {
+        // Some distribution builds of Pandoc read their templates from disk,
+        // which --sandbox forbids. UFC never runs Pandoc unsandboxed.
+        if e.message.contains("Could not find data file") {
+            UfcError::dependency(
+                "this Pandoc build cannot write this format in sandboxed mode (its data files are not built in); use the Pandoc bundled with UFC or an official Pandoc release",
+            )
+        } else {
+            e
+        }
+    })
 }

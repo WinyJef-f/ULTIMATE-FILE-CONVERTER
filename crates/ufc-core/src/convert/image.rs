@@ -189,8 +189,51 @@ fn apply_resize(ctx: &Ctx, img: DynamicImage) -> DynamicImage {
 }
 
 /// Encode `img` to `ctx.output` as `to`, honouring the route's options.
+fn is_float(img: &DynamicImage) -> bool {
+    matches!(img, DynamicImage::ImageRgb32F(_) | DynamicImage::ImageRgba32F(_))
+}
+
+fn linear_to_srgb(v: f32) -> f32 {
+    let v = if v.is_finite() { v.clamp(0.0, 1.0) } else { 0.0 };
+    if v <= 0.003_130_8 { v * 12.92 } else { 1.055 * v.powf(1.0 / 2.4) - 0.055 }
+}
+
+fn srgb_to_linear(v: f32) -> f32 {
+    if v <= 0.040_45 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) }
+}
+
+/// Moves between scene-linear float images (HDR, EXR) and display-referred
+/// sRGB images: values are clipped to [0, 1] and gamma-encoded on the way
+/// down (no tone mapping), and linearised on the way up.
+fn match_transfer(img: DynamicImage, to: &str) -> DynamicImage {
+    let float_target = matches!(to, "hdr" | "exr");
+    if is_float(&img) && !float_target && to != "tiff" {
+        let mut f = img.to_rgba32f();
+        for p in f.pixels_mut() {
+            for c in &mut p.0[..3] {
+                *c = linear_to_srgb(*c);
+            }
+            p.0[3] = p.0[3].clamp(0.0, 1.0);
+        }
+        let has_alpha = img.color().has_alpha();
+        let d = DynamicImage::ImageRgba32F(f);
+        if has_alpha { DynamicImage::ImageRgba16(d.to_rgba16()) } else { DynamicImage::ImageRgb16(d.to_rgb16()) }
+    } else if !is_float(&img) && float_target {
+        let mut f = img.to_rgba32f();
+        for p in f.pixels_mut() {
+            for c in &mut p.0[..3] {
+                *c = srgb_to_linear(*c);
+            }
+        }
+        let d = DynamicImage::ImageRgba32F(f);
+        if img.color().has_alpha() { d } else { DynamicImage::ImageRgb32F(d.to_rgb32f()) }
+    } else {
+        img
+    }
+}
+
 pub fn encode(ctx: &Ctx, img: DynamicImage, to: &str) -> Result<()> {
-    let img = apply_resize(ctx, img);
+    let img = match_transfer(apply_resize(ctx, img), to);
     ctx.check_cancel()?;
     let file = std::fs::File::create(ctx.output).map_err(|e| UfcError::io_at(ctx.output, e))?;
     let mut w = BufWriter::new(file);

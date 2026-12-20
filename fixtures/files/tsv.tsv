@@ -1,0 +1,4 @@
+id	name	price	in_stock
+1	Apple	0.5	true
+2	Banana ripe	0.25	false
+3	Café	1.75	true

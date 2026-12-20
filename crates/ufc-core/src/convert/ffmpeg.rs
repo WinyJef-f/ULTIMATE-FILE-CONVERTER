@@ -214,7 +214,17 @@ fn audio_codec_args(ctx: &Ctx, to: &str, bitrate_key: &str) -> Result<Vec<String
         "flac" => vec!["-c:a".into(), "flac".into()],
         "mp3" => vec!["-c:a".into(), pick(ctx, &["libmp3lame"])?.into(), "-b:a".into(), br],
         "aac" | "m4a" => vec!["-c:a".into(), pick(ctx, &["aac", "libfdk_aac"])?.into(), "-b:a".into(), br],
-        "ogg" => vec!["-c:a".into(), pick(ctx, &["libvorbis", "vorbis"])?.into(), "-b:a".into(), br, "-strict".into(), "-2".into()],
+        "ogg" => {
+            // Vorbis rejects fixed bitrates its encoder cannot reach at low sample
+            // rates; use the equivalent VBR quality level, which adapts.
+            let kbps = ctx.opt_i64(bitrate_key);
+            let q = [(64, 0), (80, 1), (96, 2), (112, 3), (128, 4), (160, 5), (192, 6), (224, 7), (256, 8), (320, 9)]
+                .iter()
+                .rev()
+                .find(|(b, _)| kbps >= *b)
+                .map_or(0, |(_, q)| *q);
+            vec!["-c:a".into(), pick(ctx, &["libvorbis", "vorbis"])?.into(), "-q:a".into(), q.to_string(), "-strict".into(), "-2".into()]
+        }
         "opus" => {
             let mut v = vec!["-c:a".into(), pick(ctx, &["libopus", "opus"])?.into(), "-b:a".into(), br];
             v.extend(["-strict".into(), "-2".into()]);

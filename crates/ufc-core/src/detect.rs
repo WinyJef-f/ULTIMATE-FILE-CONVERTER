@@ -239,6 +239,15 @@ pub fn detect_bytes(b: &[u8], file_name: &str) -> Detection {
     {
         return sig("pnm");
     }
+    // TGA has no signature: accept the extension when the header is plausible.
+    if let Some(h) = hint.filter(|h| h.id == "tga")
+        && b.len() >= 18
+        && b[1] <= 1
+        && matches!(b[2], 1 | 2 | 3 | 9 | 10 | 11)
+        && matches!(b[16], 8 | 15 | 16 | 24 | 32)
+    {
+        return Detection { format: Some(h), confidence: Confidence::Extension, note: None };
+    }
     detect_text(b, hint)
 }
 

@@ -1,0 +1,6 @@
+name: fixture
+version: 1
+tags: [a, b]
+nested:
+  ok: true
+  ratio: 0.5

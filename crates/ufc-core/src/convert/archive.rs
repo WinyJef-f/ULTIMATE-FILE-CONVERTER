@@ -81,6 +81,17 @@ pub fn safe_entry_name(raw: &str) -> Option<String> {
     if parts.is_empty() { None } else { Some(parts.join("/")) }
 }
 
+/// Validated entry name, or `None` for a root entry such as `./` (GNU tar
+/// writes one), which carries no data and is skipped.
+fn entry_name(raw: &str) -> Result<Option<String>> {
+    if raw.replace('\\', "/").split('/').all(|p| p.is_empty() || p == ".") && !raw.starts_with('/') {
+        return Ok(None);
+    }
+    safe_entry_name(raw)
+        .map(Some)
+        .ok_or_else(|| UfcError::invalid(format!("archive contains an unsafe path: {raw:?}")))
+}
+
 #[derive(Debug, Clone)]
 pub struct EntryMeta {
     pub name: String,
@@ -197,7 +208,7 @@ pub fn read_entries(
                     other => UfcError::invalid(format!("invalid ZIP entry: {other}")),
                 })?;
                 let raw = e.name().map(|n| n.into_owned()).unwrap_or_else(|_| String::from_utf8_lossy(e.name_raw()).into_owned());
-                let name = safe_entry_name(&raw).ok_or_else(|| UfcError::invalid(format!("archive contains an unsafe path: {raw:?}")))?;
+                let Some(name) = entry_name(&raw)? else { continue };
                 if e.is_symlink() {
                     skipped.push(format!("symbolic link {name}"));
                     continue;
@@ -222,7 +233,7 @@ pub fn read_entries(
                 budget.entry()?;
                 let mut e = e.map_err(map_io)?;
                 let raw = String::from_utf8_lossy(&e.path_bytes()).into_owned();
-                let name = safe_entry_name(&raw).ok_or_else(|| UfcError::invalid(format!("archive contains an unsafe path: {raw:?}")))?;
+                let Some(name) = entry_name(&raw)? else { continue };
                 let et = e.header().entry_type();
                 let is_dir = et.is_dir();
                 if !(et.is_file() || is_dir) {
@@ -253,7 +264,7 @@ pub fn read_entries(
                     if entry.is_anti_item {
                         return Ok(());
                     }
-                    let name = safe_entry_name(entry.name()).ok_or_else(|| UfcError::invalid(format!("archive contains an unsafe path: {:?}", entry.name())))?;
+                    let Some(name) = entry_name(entry.name())? else { return Ok(()) };
                     // Windows reparse points / Unix symlinks stored by 7-Zip.
                     let attrs = entry.windows_attributes;
                     if entry.has_windows_attributes && ((attrs & 0x400) != 0 || ((attrs >> 16) & 0o170000) == 0o120000) {
@@ -593,6 +604,10 @@ mod tests {
         assert_eq!(safe_entry_name("/abs"), None);
         assert_eq!(safe_entry_name("C:\\x"), None);
         assert_eq!(safe_entry_name("dir\\file.txt"), Some("dir/file.txt".into()));
+        assert_eq!(entry_name("./").unwrap(), None);
+        assert_eq!(entry_name(".").unwrap(), None);
+        assert!(entry_name("/").is_err());
+        assert_eq!(entry_name("./a.txt").unwrap(), Some("a.txt".into()));
     }
 
     #[test]

@@ -1,0 +1,4 @@
+Plain text fixture.
+Second line with Unicode: café, Ελληνικά, €.
+
+A longer line that is long enough to be wrapped by renderers that wrap at a hundred characters or less, to exercise wrapping.

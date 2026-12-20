@@ -51,7 +51,7 @@ impl JobState {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct JobSpec {
     pub input: PathBuf,
     /// Target format ID (e.g. `webp`).
