@@ -43,6 +43,8 @@ pub enum Validation {
     SubtitleParse,
     /// Decoded back and compared byte-for-byte with the source.
     RoundTrip,
+    /// Content detection must identify the output as the target format.
+    Signature,
 }
 
 #[derive(Debug, Clone, Serialize)]

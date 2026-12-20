@@ -49,6 +49,13 @@ pub fn validate(kind: Validation, format: &str, out: &Path, input: &Path, engine
         Validation::DataParse => validate_text_parse(format, out),
         Validation::FontParse => crate::convert::font::validate_font(format, out),
         Validation::SubtitleParse => crate::convert::subtitle::validate_subtitle(format, out),
+        Validation::Signature => {
+            let d = crate::detect::detect_path(out).map_err(|e| UfcError::io_at(out, e))?;
+            match d.format {
+                Some(f) if f.id == format => Ok(()),
+                other => fail(format!("content detected as {}", other.map(|f| f.id).unwrap_or("unknown"))),
+            }
+        }
         Validation::RoundTrip => crate::convert::experimental::validate_roundtrip(format, out, input),
     }
 }

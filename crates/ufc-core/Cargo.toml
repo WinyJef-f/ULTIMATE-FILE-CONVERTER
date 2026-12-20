@@ -35,6 +35,20 @@ roxmltree = "0.21"
 csv = "1.4"
 fs4 = "1.1"
 resvg = "0.51"
+hayro = "0.10"
+pdf-writer = "0.16"
+svg2pdf = "0.13"
+usvg045 = { package = "usvg", version = "0.45" }
+ttf-parser = "0.25"
+ab_glyph = "0.2.33"
+rustfft = "6.4"
+allsorts = { version = "0.17", default-features = false, features = ["flate2_rust"] }
+brotli = "9"
+pulldown-cmark = { version = "0.13", default-features = false, features = ["html"] }
+html2text = "0.17"
+calamine = "0.40"
+rust_xlsxwriter = { version = "0.106", default-features = false }
+pdf-extract = "0.12"
 jxl-oxide = { version = "0.12.6", features = ["image"] }
 
 [target.'cfg(windows)'.dependencies]

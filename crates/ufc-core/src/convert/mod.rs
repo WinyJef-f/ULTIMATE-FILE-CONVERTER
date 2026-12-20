@@ -36,6 +36,8 @@ pub struct Ctx<'a> {
     pub engines: &'a Engines,
     pub work_dir: &'a Path,
     pub progress: &'a (dyn Fn(Option<f32>) + Sync),
+    /// Non-fatal notes shown with the result (e.g. skipped archive entries).
+    pub warnings: &'a std::sync::Mutex<Vec<String>>,
 }
 
 impl Ctx<'_> {
@@ -52,6 +54,13 @@ impl Ctx<'_> {
     }
     pub fn opt_bool(&self, key: &str) -> bool {
         self.opt(key) == "true"
+    }
+    pub fn warn(&self, msg: impl Into<String>) {
+        if let Ok(mut w) = self.warnings.lock() {
+            if w.len() < 100 {
+                w.push(msg.into());
+            }
+        }
     }
     pub fn check_cancel(&self) -> Result<()> {
         if self.cancel.is_cancelled() { Err(UfcError::cancelled()) } else { Ok(()) }

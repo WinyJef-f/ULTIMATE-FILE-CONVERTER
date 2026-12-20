@@ -304,6 +304,7 @@ impl Converter {
             .map_err(|e| UfcError::io_at(&out_dir, e))?;
 
         let n = routes.len();
+        let warnings = std::sync::Mutex::new(Vec::new());
         let mut current_input = input.clone();
         for (i, (route, opts)) in routes.iter().zip(&per_step).enumerate() {
             cancel_check(cancel)?;
@@ -331,8 +332,11 @@ impl Converter {
                 engines: &self.engines,
                 work_dir: work.path(),
                 progress: &progress,
+                warnings: &warnings,
             };
-            (route.convert)(&ctx)?;
+            let r = (route.convert)(&ctx);
+            res.warnings.extend(warnings.lock().map(|mut w| std::mem::take(&mut *w)).unwrap_or_default());
+            r?;
             cancel_check(cancel)?;
             let len = std::fs::metadata(&step_out).map(|m| m.len()).unwrap_or(0);
             if len == 0 && route.to != "txt" {

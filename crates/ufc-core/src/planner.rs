@@ -113,11 +113,15 @@ impl<'a> Planner<'a> {
         out
     }
 
-    fn score(chain: &[&Route]) -> (u32, u32, usize, u32) {
+    fn score(chain: &[&Route], from: &str) -> (u32, u32, u32, usize, u32) {
         let exp = chain.iter().filter(|r| r.class == RouteClass::Experimental).count() as u32;
+        // Generic byte routes applied to a recognised format rank after every
+        // format-specific chain: a PNG converted "to WAV" should be sonified,
+        // not packed as raw bytes, unless the byte route is chosen explicitly.
+        let generic = chain.iter().filter(|r| r.from == "bin" && from != "bin").count() as u32;
         let fid = chain.iter().map(|r| fidelity_rank(r.fidelity)).max().unwrap_or(0);
         let cost = chain.iter().map(|r| r.cost).sum();
-        (exp, fid, chain.len(), cost)
+        (exp, generic, fid, chain.len(), cost)
     }
 
     fn chain_block(&self, chain: &[&Route], experimental: bool) -> Option<Blocked> {
@@ -141,7 +145,7 @@ impl<'a> Planner<'a> {
 
     /// All targets reachable from `from`, best chain per target.
     pub fn targets(&self, from: &str, experimental: bool) -> Vec<TargetOption> {
-        let mut best: std::collections::BTreeMap<&'static str, (Option<Blocked>, (u32, u32, usize, u32), Vec<&Route>)> =
+        let mut best: std::collections::BTreeMap<&'static str, (Option<Blocked>, (u32, u32, u32, usize, u32), Vec<&Route>)> =
             Default::default();
         for chain in self.chains(from) {
             let to = chain.last().unwrap().to;
@@ -149,7 +153,7 @@ impl<'a> Planner<'a> {
                 continue;
             }
             let blocked = self.chain_block(&chain, experimental);
-            let score = Self::score(&chain);
+            let score = Self::score(&chain, from);
             let better = match best.get(to) {
                 None => true,
                 Some((b, s, _)) => (blocked.is_none() && b.is_some()) || (blocked.is_some() == b.is_some() && score < *s),
@@ -203,7 +207,7 @@ impl<'a> Planner<'a> {
                 target.name
             )));
         }
-        candidates.sort_by_key(|c| Self::score(c));
+        candidates.sort_by_key(|c| Self::score(c, from));
         if let Some(ok) = candidates.iter().find(|c| self.chain_block(c, experimental).is_none()) {
             return Ok(make_plan(ok));
         }
