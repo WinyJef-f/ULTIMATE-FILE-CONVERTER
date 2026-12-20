@@ -4090,6 +4090,7 @@ dependencies = [
  "image",
  "jxl-oxide",
  "libc",
+ "lopdf",
  "pdf-extract",
  "pdf-writer 0.16.0",
  "proptest",

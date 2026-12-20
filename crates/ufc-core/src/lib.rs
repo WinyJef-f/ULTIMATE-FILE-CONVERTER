@@ -13,6 +13,7 @@ pub mod history;
 pub mod jobs;
 pub mod planner;
 pub mod route;
+pub mod tools;
 pub mod validate;
 
 pub use config::Config;

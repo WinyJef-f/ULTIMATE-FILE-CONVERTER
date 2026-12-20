@@ -513,6 +513,14 @@ fn svg_to_pdf(ctx: &Ctx) -> Result<()> {
     ctx.write_output(&pdf)
 }
 
+/// Page count according to hayro (a parser independent of the writer).
+pub fn pdf_page_count(path: &Path) -> Result<u32> {
+    let data = std::fs::read(path).map_err(|e| UfcError::io_at(path, e))?;
+    let pdf = hayro::hayro_syntax::Pdf::new(data)
+        .map_err(|e| UfcError::validation(format!("output is not a valid PDF: {e:?}")))?;
+    Ok(pdf.pages().len() as u32)
+}
+
 /// Validation: the output must parse and have at least one page.
 pub fn validate_pdf(path: &Path) -> Result<()> {
     let data = std::fs::read(path).map_err(|e| UfcError::io_at(path, e))?;

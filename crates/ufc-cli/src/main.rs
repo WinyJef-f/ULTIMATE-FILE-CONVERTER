@@ -84,11 +84,72 @@ enum Cmd {
         #[arg(long)]
         json: bool,
     },
+    /// File tools: PDF merge/split, metadata removal, resizing, extraction, checksums.
+    Tool {
+        #[command(subcommand)]
+        tool: ToolCmd,
+        /// Print a machine-readable result.
+        #[arg(long, global = true)]
+        json: bool,
+    },
     /// Generate documentation from the registry (support matrix).
     #[command(hide = true)]
     GenDocs {
         #[arg(long)]
         out: PathBuf,
+    },
+}
+
+#[derive(Subcommand)]
+enum ToolCmd {
+    /// Merge PDFs, in the order given, into one file.
+    PdfMerge {
+        #[arg(required = true, num_args = 2..)]
+        inputs: Vec<PathBuf>,
+        /// Output file (must not exist).
+        #[arg(short, long)]
+        output: PathBuf,
+    },
+    /// Split a PDF into single pages, or into the given ranges (e.g. 1-3,5,8-).
+    PdfSplit {
+        input: PathBuf,
+        #[arg(long)]
+        pages: Option<String>,
+        #[arg(short = 'o', long = "output-dir")]
+        output_dir: Option<PathBuf>,
+    },
+    /// Remove EXIF/XMP/IPTC/comments from JPEG, PNG or WebP without re-encoding.
+    StripMetadata {
+        #[arg(required = true)]
+        inputs: Vec<PathBuf>,
+        /// Also remove ICC colour profiles (changes how colours display).
+        #[arg(long)]
+        remove_icc: bool,
+        #[arg(short = 'o', long = "output-dir")]
+        output_dir: Option<PathBuf>,
+    },
+    /// Shrink images to fit a maximum size, keeping format and aspect ratio.
+    Resize {
+        #[arg(required = true)]
+        inputs: Vec<PathBuf>,
+        #[arg(long, default_value_t = 0)]
+        max_width: u32,
+        #[arg(long, default_value_t = 0)]
+        max_height: u32,
+        #[arg(short = 'o', long = "output-dir")]
+        output_dir: Option<PathBuf>,
+    },
+    /// Extract ZIP, TAR (any compression) or 7z archives into a new folder.
+    Extract {
+        #[arg(required = true)]
+        inputs: Vec<PathBuf>,
+        #[arg(short = 'o', long = "output-dir")]
+        output_dir: Option<PathBuf>,
+    },
+    /// Print SHA-256 checksums.
+    Checksum {
+        #[arg(required = true)]
+        inputs: Vec<PathBuf>,
     },
 }
 
@@ -239,6 +300,7 @@ fn run(cli: Cli) -> Result<ExitCode> {
         Cmd::Config { action } => cmd_config(app, action),
         Cmd::Doctor { json } => cmd_doctor(&app, json),
         Cmd::History { limit, clear, json } => cmd_history(&app, limit, clear, json),
+        Cmd::Tool { tool, json } => cmd_tool(&app, tool, json),
         Cmd::GenDocs { out } => {
             docs::generate(&app.registry, &out)?;
             Ok(ExitCode::SUCCESS)
@@ -835,4 +897,141 @@ fn cmd_history(app: &App, limit: usize, clear: bool, json: bool) -> Result<ExitC
         }
     }
     Ok(ExitCode::SUCCESS)
+}
+
+fn tool_out_dir(app: &App, explicit: Option<PathBuf>, input: &Path) -> PathBuf {
+    explicit
+        .or_else(|| app.config.output_dir.clone())
+        .unwrap_or_else(|| {
+            input
+                .parent()
+                .map(Path::to_path_buf)
+                .unwrap_or_else(|| PathBuf::from("."))
+        })
+}
+
+fn cmd_tool(app: &App, tool: ToolCmd, json: bool) -> Result<ExitCode> {
+    use ufc_core::tools;
+    let cancel = CancelToken::new();
+    {
+        let c = cancel.clone();
+        let _ = ctrlc::set_handler(move || c.cancel());
+    }
+    let limits = &app.config.limits;
+    let collision = app.config.collision;
+    let mut results = Vec::new();
+    let mut failures: Vec<ufc_core::ErrorKind> = Vec::new();
+    let mut record =
+        |input: &Path, r: std::result::Result<serde_json::Value, ufc_core::UfcError>| match r {
+            Ok(v) => {
+                if !json {
+                    println!(
+                        "ok   {} → {}",
+                        input.display(),
+                        v["summary"].as_str().unwrap_or("")
+                    );
+                }
+                results.push(json!({"input": input, "ok": true, "result": v}));
+            }
+            Err(e) => {
+                if !json {
+                    eprintln!(
+                        "fail {}: {} ({})",
+                        input.display(),
+                        e.message,
+                        e.kind.as_str()
+                    );
+                }
+                failures.push(e.kind);
+                results.push(json!({"input": input, "ok": false, "error": {"kind": e.kind.as_str(), "message": e.message}}));
+            }
+        };
+    match tool {
+        ToolCmd::PdfMerge { inputs, output } => {
+            let r = tools::pdf_merge(&inputs, &output, limits, &cancel)
+                .map(|n| json!({"output": output, "pages": n, "summary": format!("{} ({n} pages)", output.display())}));
+            record(&inputs[0], r);
+        }
+        ToolCmd::PdfSplit {
+            input,
+            pages,
+            output_dir,
+        } => {
+            let dir = tool_out_dir(app, output_dir, &input);
+            let r = tools::pdf_split(&input, &dir, pages.as_deref(), collision, limits, &cancel)
+                .map(|o| json!({"outputs": o, "summary": format!("{} file(s) in {}", o.len(), dir.display())}));
+            record(&input, r);
+        }
+        ToolCmd::StripMetadata {
+            inputs,
+            remove_icc,
+            output_dir,
+        } => {
+            for input in inputs {
+                let dir = tool_out_dir(app, output_dir.clone(), &input);
+                let r = tools::strip_metadata(&input, &dir, !remove_icc, collision, limits).map(|rep| {
+                    let what = if rep.removed.is_empty() { "nothing to remove".to_string() } else { format!("removed {}", rep.removed.join(", ")) };
+                    json!({"output": rep.output, "removed": rep.removed, "summary": format!("{} ({what})", rep.output.display())})
+                });
+                record(&input, r);
+            }
+        }
+        ToolCmd::Resize {
+            inputs,
+            max_width,
+            max_height,
+            output_dir,
+        } => {
+            for input in inputs {
+                let dir = tool_out_dir(app, output_dir.clone(), &input);
+                let r = tools::resize_image(&input, &dir, max_width, max_height, collision, limits)
+                    .map(|o| json!({"output": o, "summary": o.display().to_string()}));
+                record(&input, r);
+            }
+        }
+        ToolCmd::Extract { inputs, output_dir } => {
+            for input in inputs {
+                let dir = tool_out_dir(app, output_dir.clone(), &input);
+                let r = tools::extract_archive(&input, &dir, limits, &cancel).map(|(d, n, skipped)| {
+                    for s in &skipped {
+                        if !json {
+                            eprintln!("     skipped {s}");
+                        }
+                    }
+                    json!({"output": d, "files": n, "skipped": skipped, "summary": format!("{} ({n} files)", d.display())})
+                });
+                record(&input, r);
+            }
+        }
+        ToolCmd::Checksum { inputs } => {
+            for input in inputs {
+                match tools::sha256(&input, &cancel) {
+                    Ok(h) => {
+                        if !json {
+                            println!("{h}  {}", input.display());
+                        }
+                        results.push(json!({"input": input, "ok": true, "result": {"sha256": h}}));
+                    }
+                    Err(e) => {
+                        eprintln!("fail {}: {}", input.display(), e.message);
+                        failures.push(e.kind);
+                        results.push(json!({"input": input, "ok": false, "error": {"kind": e.kind.as_str(), "message": e.message}}));
+                    }
+                }
+            }
+        }
+    }
+    if json {
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&json!({ "results": results }))?
+        );
+    }
+    Ok(match failures.as_slice() {
+        [] => ExitCode::SUCCESS,
+        [first, rest @ ..] if rest.iter().all(|k| k == first) => {
+            ExitCode::from(first.exit_code() as u8)
+        }
+        _ => ExitCode::from(1),
+    })
 }
