@@ -69,17 +69,72 @@ pub struct OptionSpec {
 }
 
 impl OptionSpec {
-    pub fn int(key: &'static str, label: &'static str, min: i64, max: i64, default: i64, help: &'static str) -> Self {
-        Self { key, label, help, kind: OptionKind::Int { min, max }, default: default.to_string(), advanced: false }
+    pub fn int(
+        key: &'static str,
+        label: &'static str,
+        min: i64,
+        max: i64,
+        default: i64,
+        help: &'static str,
+    ) -> Self {
+        Self {
+            key,
+            label,
+            help,
+            kind: OptionKind::Int { min, max },
+            default: default.to_string(),
+            advanced: false,
+        }
     }
-    pub fn float(key: &'static str, label: &'static str, min: f64, max: f64, default: f64, help: &'static str) -> Self {
-        Self { key, label, help, kind: OptionKind::Float { min, max }, default: default.to_string(), advanced: false }
+    pub fn float(
+        key: &'static str,
+        label: &'static str,
+        min: f64,
+        max: f64,
+        default: f64,
+        help: &'static str,
+    ) -> Self {
+        Self {
+            key,
+            label,
+            help,
+            kind: OptionKind::Float { min, max },
+            default: default.to_string(),
+            advanced: false,
+        }
     }
-    pub fn boolean(key: &'static str, label: &'static str, default: bool, help: &'static str) -> Self {
-        Self { key, label, help, kind: OptionKind::Bool, default: default.to_string(), advanced: false }
+    pub fn boolean(
+        key: &'static str,
+        label: &'static str,
+        default: bool,
+        help: &'static str,
+    ) -> Self {
+        Self {
+            key,
+            label,
+            help,
+            kind: OptionKind::Bool,
+            default: default.to_string(),
+            advanced: false,
+        }
     }
-    pub fn choice(key: &'static str, label: &'static str, values: &[&'static str], default: &'static str, help: &'static str) -> Self {
-        Self { key, label, help, kind: OptionKind::Choice { values: values.to_vec() }, default: default.into(), advanced: false }
+    pub fn choice(
+        key: &'static str,
+        label: &'static str,
+        values: &[&'static str],
+        default: &'static str,
+        help: &'static str,
+    ) -> Self {
+        Self {
+            key,
+            label,
+            help,
+            kind: OptionKind::Choice {
+                values: values.to_vec(),
+            },
+            default: default.into(),
+            advanced: false,
+        }
     }
     pub fn advanced(mut self) -> Self {
         self.advanced = true;
@@ -91,14 +146,18 @@ impl OptionSpec {
         let raw = raw.trim();
         match &self.kind {
             OptionKind::Int { min, max } => {
-                let v: i64 = raw.parse().map_err(|_| format!("{} must be an integer", self.key))?;
+                let v: i64 = raw
+                    .parse()
+                    .map_err(|_| format!("{} must be an integer", self.key))?;
                 if v < *min || v > *max {
                     return Err(format!("{} must be between {min} and {max}", self.key));
                 }
                 Ok(v.to_string())
             }
             OptionKind::Float { min, max } => {
-                let v: f64 = raw.parse().map_err(|_| format!("{} must be a number", self.key))?;
+                let v: f64 = raw
+                    .parse()
+                    .map_err(|_| format!("{} must be a number", self.key))?;
                 if !v.is_finite() || v < *min || v > *max {
                     return Err(format!("{} must be between {min} and {max}", self.key));
                 }
@@ -163,14 +222,21 @@ impl Route {
         self.options.iter().find(|o| o.key == key)
     }
     /// Validate user options against the schema and fill defaults.
-    pub fn resolve_options(&self, given: &BTreeMap<String, String>) -> Result<BTreeMap<String, String>, String> {
+    pub fn resolve_options(
+        &self,
+        given: &BTreeMap<String, String>,
+    ) -> Result<BTreeMap<String, String>, String> {
         for k in given.keys() {
             if self.option(k).is_none() {
                 let known: Vec<_> = self.options.iter().map(|o| o.key).collect();
                 return Err(if known.is_empty() {
                     format!("route {} takes no options (got '{k}')", self.id)
                 } else {
-                    format!("unknown option '{k}' for route {} (known: {})", self.id, known.join(", "))
+                    format!(
+                        "unknown option '{k}' for route {} (known: {})",
+                        self.id,
+                        known.join(", ")
+                    )
                 });
             }
         }
@@ -192,7 +258,12 @@ pub struct RouteBuilder {
 }
 
 impl RouteBuilder {
-    pub fn new(from: &'static str, to: &'static str, engine: EngineKind, convert: ConvertFn) -> Self {
+    pub fn new(
+        from: &'static str,
+        to: &'static str,
+        engine: EngineKind,
+        convert: ConvertFn,
+    ) -> Self {
         assert!(format::by_id(from).is_some(), "unknown format {from}");
         assert!(format::by_id(to).is_some(), "unknown format {to}");
         Self {
@@ -247,7 +318,11 @@ impl RouteBuilder {
         self
     }
     pub fn build(self) -> Route {
-        assert!(!self.route.description.is_empty(), "route {} needs a description", self.route.id);
+        assert!(
+            !self.route.description.is_empty(),
+            "route {} needs a description",
+            self.route.id
+        );
         self.route
     }
 }
@@ -265,7 +340,11 @@ impl Registry {
         let mut seen = std::collections::HashSet::new();
         for r in &routes {
             assert!(seen.insert(r.id.clone()), "duplicate route id {}", r.id);
-            assert!(r.from != r.to || r.class == RouteClass::Experimental, "identity route {}", r.id);
+            assert!(
+                r.from != r.to || r.class == RouteClass::Experimental,
+                "identity route {}",
+                r.id
+            );
         }
         routes.sort_by(|a, b| a.id.cmp(&b.id));
         Self { routes }

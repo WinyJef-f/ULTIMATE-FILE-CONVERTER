@@ -63,9 +63,30 @@ pub fn register(routes: &mut Vec<Route>) {
     );
     let sonify_opts = || {
         vec![
-            OptionSpec::float("duration", "Duration (s)", 0.5, 600.0, 5.0, "Length of the sound"),
-            OptionSpec::int("min_freq", "Lowest frequency (Hz)", 20, 2000, 100, "Frequency of the bottom row"),
-            OptionSpec::int("max_freq", "Highest frequency (Hz)", 1000, 20000, 8000, "Frequency of the top row"),
+            OptionSpec::float(
+                "duration",
+                "Duration (s)",
+                0.5,
+                600.0,
+                5.0,
+                "Length of the sound",
+            ),
+            OptionSpec::int(
+                "min_freq",
+                "Lowest frequency (Hz)",
+                20,
+                2000,
+                100,
+                "Frequency of the bottom row",
+            ),
+            OptionSpec::int(
+                "max_freq",
+                "Highest frequency (Hz)",
+                1000,
+                20000,
+                8000,
+                "Frequency of the top row",
+            ),
         ]
     };
     let sonify_desc = "Deterministic sonification: the image is read left to right as time; each of 128 rows is a sine tone on a logarithmic frequency scale (top = high), with loudness from pixel brightness. The spectrogram route turns the result back into a picture resembling the image. Not reversible.";
@@ -81,7 +102,14 @@ pub fn register(routes: &mut Vec<Route>) {
             .build(),
     );
     let mut mp3_opts = sonify_opts();
-    mp3_opts.push(OptionSpec::int("bitrate", "Bitrate (kbit/s)", 64, 320, 192, "MP3 bitrate"));
+    mp3_opts.push(OptionSpec::int(
+        "bitrate",
+        "Bitrate (kbit/s)",
+        64,
+        320,
+        192,
+        "MP3 bitrate",
+    ));
     routes.push(
         RouteBuilder::new("png", "mp3", EngineKind::Ffmpeg, png_to_mp3)
             .experimental("png-to-mp3")
@@ -192,7 +220,11 @@ pub fn register(routes: &mut Vec<Route>) {
 // ------------------------------------------------------------ byte header
 
 fn input_name(ctx: &Ctx) -> String {
-    let n = ctx.input.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let n = ctx
+        .input
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
     let mut s = String::new();
     for c in n.chars() {
         if s.len() + c.len_utf8() > 255 {
@@ -220,7 +252,9 @@ pub fn pack(name: &str, payload: &[u8]) -> Vec<u8> {
 pub fn unpack(data: &[u8]) -> Result<(String, Vec<u8>)> {
     let bad = |m: &str| UfcError::invalid(format!("not a UFC byte container: {m}"));
     if data.len() < HEADER || &data[0..4] != MAGIC {
-        return Err(bad("missing UFCB header (was this file made by an exp-bytes-to-* route?)"));
+        return Err(bad(
+            "missing UFCB header (was this file made by an exp-bytes-to-* route?)",
+        ));
     }
     if data[4] != VERSION {
         return Err(bad(&format!("unsupported container version {}", data[4])));
@@ -244,13 +278,16 @@ fn bytes_to_png(ctx: &Ctx) -> Result<()> {
     let data = pack(&input_name(ctx), &ctx.read_input()?);
     let pixels = data.len().div_ceil(4).max(1) as u64;
     if pixels > ctx.limits.max_image_pixels {
-        return Err(UfcError::resource("file is too large to pack into an image under the pixel limit"));
+        return Err(UfcError::resource(
+            "file is too large to pack into an image under the pixel limit",
+        ));
     }
     let w = (pixels as f64).sqrt().ceil() as u32;
     let h = pixels.div_ceil(w as u64) as u32;
     let mut buf = data;
     buf.resize((w as usize) * (h as usize) * 4, 0);
-    let img = image::RgbaImage::from_raw(w, h, buf).ok_or_else(|| UfcError::internal("buffer size"))?;
+    let img =
+        image::RgbaImage::from_raw(w, h, buf).ok_or_else(|| UfcError::internal("buffer size"))?;
     img.save_with_format(ctx.output, image::ImageFormat::Png)?;
     Ok(())
 }
@@ -263,7 +300,9 @@ fn png_payload(path: &Path, limits: &crate::config::Limits) -> Result<(String, V
     r.limits(l);
     let img = r.decode()?;
     if !matches!(img, image::DynamicImage::ImageRgba8(_)) {
-        return Err(UfcError::invalid("not a UFC byte container: expected an 8-bit RGBA PNG"));
+        return Err(UfcError::invalid(
+            "not a UFC byte container: expected an 8-bit RGBA PNG",
+        ));
     }
     unpack(img.as_bytes())
 }
@@ -277,23 +316,33 @@ fn png_to_bytes(ctx: &Ctx) -> Result<()> {
 fn bytes_to_wav(ctx: &Ctx) -> Result<()> {
     let data = pack(&input_name(ctx), &ctx.read_input()?);
     let rate: u32 = ctx.opt("sample_rate").parse().unwrap_or(44_100);
-    let spec = hound::WavSpec { channels: 1, sample_rate: rate, bits_per_sample: 8, sample_format: hound::SampleFormat::Int };
-    let mut w = hound::WavWriter::create(ctx.output, spec).map_err(|e| UfcError::internal(e.to_string()))?;
+    let spec = hound::WavSpec {
+        channels: 1,
+        sample_rate: rate,
+        bits_per_sample: 8,
+        sample_format: hound::SampleFormat::Int,
+    };
+    let mut w = hound::WavWriter::create(ctx.output, spec)
+        .map_err(|e| UfcError::internal(e.to_string()))?;
     for (i, b) in data.iter().enumerate() {
         if i % (1 << 20) == 0 {
             ctx.check_cancel()?;
         }
         // hound takes signed samples for 8-bit and writes them offset by 128, so the stored byte equals `b`.
-        w.write_sample((*b as i16 - 128) as i8).map_err(|e| UfcError::internal(e.to_string()))?;
+        w.write_sample((*b as i16 - 128) as i8)
+            .map_err(|e| UfcError::internal(e.to_string()))?;
     }
     w.finalize().map_err(|e| UfcError::internal(e.to_string()))
 }
 
 fn wav_payload(path: &Path) -> Result<(String, Vec<u8>)> {
-    let r = hound::WavReader::open(path).map_err(|e| UfcError::invalid(format!("invalid WAV: {e}")))?;
+    let r =
+        hound::WavReader::open(path).map_err(|e| UfcError::invalid(format!("invalid WAV: {e}")))?;
     let s = r.spec();
     if s.bits_per_sample != 8 || s.channels != 1 || s.sample_format != hound::SampleFormat::Int {
-        return Err(UfcError::invalid("not a UFC byte container: expected 8-bit mono PCM"));
+        return Err(UfcError::invalid(
+            "not a UFC byte container: expected 8-bit mono PCM",
+        ));
     }
     let bytes: Vec<u8> = r
         .into_samples::<i8>()
@@ -337,7 +386,9 @@ fn hex(b: &[u8]) -> String {
 fn txt_payload(text: &str) -> Result<(String, Vec<u8>)> {
     use base64::Engine;
     let bad = |m: &str| UfcError::invalid(format!("not a UFC Base64 manifest: {m}"));
-    let (head, body) = text.split_once("\n\n").ok_or_else(|| bad("missing manifest"))?;
+    let (head, body) = text
+        .split_once("\n\n")
+        .ok_or_else(|| bad("missing manifest"))?;
     let mut lines = head.lines();
     if lines.next() != Some("UFC-BASE64 1") {
         return Err(bad("missing 'UFC-BASE64 1' first line"));
@@ -353,7 +404,9 @@ fn txt_payload(text: &str) -> Result<(String, Vec<u8>)> {
         }
     }
     let clean: String = body.chars().filter(|c| !c.is_whitespace()).collect();
-    let payload = base64::engine::general_purpose::STANDARD.decode(clean).map_err(|e| bad(&e.to_string()))?;
+    let payload = base64::engine::general_purpose::STANDARD
+        .decode(clean)
+        .map_err(|e| bad(&e.to_string()))?;
     if Some(payload.len()) != size {
         return Err(bad("size mismatch"));
     }
@@ -377,21 +430,34 @@ pub fn validate_roundtrip(format: &str, out: &Path, input: &Path) -> Result<()> 
     let recovered = match format {
         "png" => png_payload(out, &limits).map_err(v)?.1,
         "wav" => wav_payload(out).map_err(v)?.1,
-        "txt" => txt_payload(&std::fs::read_to_string(out).map_err(|e| UfcError::io_at(out, e))?).map_err(v)?.1,
+        "txt" => {
+            txt_payload(&std::fs::read_to_string(out).map_err(|e| UfcError::io_at(out, e))?)
+                .map_err(v)?
+                .1
+        }
         "zip" => {
             let f = std::fs::File::open(out).map_err(|e| UfcError::io_at(out, e))?;
             let mut z = zip::ZipArchive::new(f).map_err(|e| v(UfcError::invalid(e.to_string())))?;
-            let mut e = z.by_index(0).map_err(|e| v(UfcError::invalid(e.to_string())))?;
+            let mut e = z
+                .by_index(0)
+                .map_err(|e| v(UfcError::invalid(e.to_string())))?;
             let mut buf = Vec::new();
-            std::io::Read::read_to_end(&mut e, &mut buf).map_err(|e| v(UfcError::invalid(e.to_string())))?;
+            std::io::Read::read_to_end(&mut e, &mut buf)
+                .map_err(|e| v(UfcError::invalid(e.to_string())))?;
             buf
         }
         // Decoding routes verified the embedded SHA-256 while converting.
         "bin" => return Ok(()),
-        _ => return Err(UfcError::internal(format!("no round-trip check for {format}"))),
+        _ => {
+            return Err(UfcError::internal(format!(
+                "no round-trip check for {format}"
+            )));
+        }
     };
     if recovered != original()? {
-        return Err(UfcError::validation("round-trip check failed: recovered bytes differ from the input"));
+        return Err(UfcError::validation(
+            "round-trip check failed: recovered bytes differ from the input",
+        ));
     }
     Ok(())
 }
@@ -401,7 +467,8 @@ pub fn validate_roundtrip(format: &str, out: &Path, input: &Path) -> Result<()> 
 fn txt_to_png(ctx: &Ctx) -> Result<()> {
     use ab_glyph::{Font, FontRef, PxScale, ScaleFont};
     let text = ctx.read_input_text()?;
-    let font = FontRef::try_from_slice(crate::assets::DEJAVU_SANS_MONO).map_err(|_| UfcError::internal("bundled font invalid"))?;
+    let font = FontRef::try_from_slice(crate::assets::DEJAVU_SANS_MONO)
+        .map_err(|_| UfcError::internal("bundled font invalid"))?;
     let px = ctx.opt_f64("font_size").clamp(8.0, 72.0) as f32;
     let scaled = font.as_scaled(PxScale::from(px));
     let adv = scaled.h_advance(font.glyph_id('M')).ceil() as u32;
@@ -412,19 +479,28 @@ fn txt_to_png(ctx: &Ctx) -> Result<()> {
     let pages: Vec<&[String]> = lines.chunks(per_page).collect();
     let page = ctx.opt_i64("page").max(0) as usize;
     if pages.len() as u32 > ctx.limits.max_render_pages {
-        return Err(UfcError::resource(format!("text has {} pages; the limit is {}", pages.len(), ctx.limits.max_render_pages)));
+        return Err(UfcError::resource(format!(
+            "text has {} pages; the limit is {}",
+            pages.len(),
+            ctx.limits.max_render_pages
+        )));
     }
-    let selected: Vec<&[String]> = if page == 0 {
-        pages.clone()
-    } else {
-        vec![*pages.get(page - 1).ok_or_else(|| UfcError::invalid(format!("the text has {} page(s)", pages.len())))?]
-    };
+    let selected: Vec<&[String]> =
+        if page == 0 {
+            pages.clone()
+        } else {
+            vec![*pages.get(page - 1).ok_or_else(|| {
+                UfcError::invalid(format!("the text has {} page(s)", pages.len()))
+            })?]
+        };
     let margin = (px * 2.0) as u32;
     let page_h = margin * 2 + per_page as u32 * line_h;
     let width = margin * 2 + cols as u32 * adv;
     let height = page_h * selected.len().max(1) as u32;
     if width as u64 * height as u64 > ctx.limits.max_image_pixels {
-        return Err(UfcError::resource("rendered text exceeds the image pixel limit; render single pages or a smaller font"));
+        return Err(UfcError::resource(
+            "rendered text exceeds the image pixel limit; render single pages or a smaller font",
+        ));
     }
     let mut img = image::GrayImage::from_pixel(width, height, image::Luma([255]));
     for (pi, pg) in selected.iter().enumerate() {
@@ -438,7 +514,10 @@ fn txt_to_png(ctx: &Ctx) -> Result<()> {
         for (li, line) in pg.iter().enumerate() {
             let baseline = top as f32 + margin as f32 + li as f32 * line_h as f32 + scaled.ascent();
             for (ci, ch) in line.chars().enumerate() {
-                let g = font.glyph_id(ch).with_scale_and_position(PxScale::from(px), ab_glyph::point(margin as f32 + (ci as u32 * adv) as f32, baseline));
+                let g = font.glyph_id(ch).with_scale_and_position(
+                    PxScale::from(px),
+                    ab_glyph::point(margin as f32 + (ci as u32 * adv) as f32, baseline),
+                );
                 if let Some(o) = font.outline_glyph(g) {
                     let b = o.px_bounds();
                     o.draw(|x, y, c| {
@@ -463,15 +542,25 @@ const ROWS: usize = 128;
 fn sonify(ctx: &Ctx) -> Result<(Vec<i16>, u32)> {
     let img = super::image::decode(ctx, "png")?.to_luma8();
     let duration = ctx.opt_f64("duration").clamp(0.5, 600.0);
-    let (fmin, fmax) = (ctx.opt_i64("min_freq").max(20) as f64, ctx.opt_i64("max_freq").max(1000) as f64);
+    let (fmin, fmax) = (
+        ctx.opt_i64("min_freq").max(20) as f64,
+        ctx.opt_i64("max_freq").max(1000) as f64,
+    );
     if fmin >= fmax {
         return Err(UfcError::invalid("min_freq must be below max_freq"));
     }
     let rate = 44_100u32;
     let cols = img.width().clamp(1, 2048);
-    let small = image::imageops::resize(&img, cols, ROWS as u32, image::imageops::FilterType::Triangle);
+    let small = image::imageops::resize(
+        &img,
+        cols,
+        ROWS as u32,
+        image::imageops::FilterType::Triangle,
+    );
     let total = (duration * rate as f64) as usize;
-    let freqs: Vec<f64> = (0..ROWS).map(|r| fmin * (fmax / fmin).powf((ROWS - 1 - r) as f64 / (ROWS - 1) as f64)).collect();
+    let freqs: Vec<f64> = (0..ROWS)
+        .map(|r| fmin * (fmax / fmin).powf((ROWS - 1 - r) as f64 / (ROWS - 1) as f64))
+        .collect();
     let mut phase = vec![0.0f64; ROWS];
     let mut out = Vec::with_capacity(total);
     let mut amps = vec![0.0f64; ROWS];
@@ -509,10 +598,17 @@ fn sonify(ctx: &Ctx) -> Result<(Vec<i16>, u32)> {
 
 fn png_to_wav(ctx: &Ctx) -> Result<()> {
     let (samples, rate) = sonify(ctx)?;
-    let spec = hound::WavSpec { channels: 1, sample_rate: rate, bits_per_sample: 16, sample_format: hound::SampleFormat::Int };
-    let mut w = hound::WavWriter::create(ctx.output, spec).map_err(|e| UfcError::internal(e.to_string()))?;
+    let spec = hound::WavSpec {
+        channels: 1,
+        sample_rate: rate,
+        bits_per_sample: 16,
+        sample_format: hound::SampleFormat::Int,
+    };
+    let mut w = hound::WavWriter::create(ctx.output, spec)
+        .map_err(|e| UfcError::internal(e.to_string()))?;
     for s in samples {
-        w.write_sample(s).map_err(|e| UfcError::internal(e.to_string()))?;
+        w.write_sample(s)
+            .map_err(|e| UfcError::internal(e.to_string()))?;
     }
     w.finalize().map_err(|e| UfcError::internal(e.to_string()))
 }
@@ -521,15 +617,25 @@ fn png_to_mp3(ctx: &Ctx) -> Result<()> {
     let wav = ctx.work_dir.join("sonified.wav");
     let (samples, rate) = sonify(ctx)?;
     {
-        let spec = hound::WavSpec { channels: 1, sample_rate: rate, bits_per_sample: 16, sample_format: hound::SampleFormat::Int };
-        let mut w = hound::WavWriter::create(&wav, spec).map_err(|e| UfcError::internal(e.to_string()))?;
+        let spec = hound::WavSpec {
+            channels: 1,
+            sample_rate: rate,
+            bits_per_sample: 16,
+            sample_format: hound::SampleFormat::Int,
+        };
+        let mut w =
+            hound::WavWriter::create(&wav, spec).map_err(|e| UfcError::internal(e.to_string()))?;
         for s in samples {
-            w.write_sample(s).map_err(|e| UfcError::internal(e.to_string()))?;
+            w.write_sample(s)
+                .map_err(|e| UfcError::internal(e.to_string()))?;
         }
-        w.finalize().map_err(|e| UfcError::internal(e.to_string()))?;
+        w.finalize()
+            .map_err(|e| UfcError::internal(e.to_string()))?;
     }
     if !ctx.engines.has_ffmpeg_encoder("libmp3lame") {
-        return Err(UfcError::dependency("the FFmpeg build lacks the MP3 encoder (libmp3lame)"));
+        return Err(UfcError::dependency(
+            "the FFmpeg build lacks the MP3 encoder (libmp3lame)",
+        ));
     }
     let br = format!("{}k", ctx.opt_i64("bitrate").clamp(64, 320));
     let args: Vec<std::ffi::OsString> = vec![
@@ -577,9 +683,21 @@ fn png_to_mp4(ctx: &Ctx) -> Result<()> {
         args.extend(["-tune", "stillimage", "-crf", "20"].iter().map(Into::into));
     }
     args.extend(
-        ["-pix_fmt", "yuv420p", "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2", "-movflags", "+faststart", "-progress", "pipe:1", "-nostats", "-f", "mp4"]
-            .iter()
-            .map(Into::into),
+        [
+            "-pix_fmt",
+            "yuv420p",
+            "-vf",
+            "scale=trunc(iw/2)*2:trunc(ih/2)*2",
+            "-movflags",
+            "+faststart",
+            "-progress",
+            "pipe:1",
+            "-nostats",
+            "-f",
+            "mp4",
+        ]
+        .iter()
+        .map(Into::into),
     );
     args.push(ctx.output.as_os_str().into());
     super::ffmpeg::run_ffmpeg(ctx, &args)
@@ -600,11 +718,17 @@ fn spectrogram(ctx: &Ctx) -> Result<()> {
             break;
         }
         for frame in chunk.chunks(ch) {
-            let s: f64 = frame.iter().map(|&x| x as f64 / i32::MAX as f64).sum::<f64>() / ch as f64;
+            let s: f64 = frame
+                .iter()
+                .map(|&x| x as f64 / i32::MAX as f64)
+                .sum::<f64>()
+                / ch as f64;
             mono.push(s as f32);
         }
         if mono.len() > max_samples {
-            return Err(UfcError::resource("audio is too long for a spectrogram under the memory limit"));
+            return Err(UfcError::resource(
+                "audio is too long for a spectrogram under the memory limit",
+            ));
         }
     }
     let rate = dec.rate.max(1) as f64;
@@ -618,13 +742,19 @@ fn spectrogram(ctx: &Ctx) -> Result<()> {
     let n_fft = 4096usize;
     let mut planner = rustfft::FftPlanner::<f32>::new();
     let fft = planner.plan_fft_forward(n_fft);
-    let window: Vec<f32> = (0..n_fft).map(|i| (0.5 - 0.5 * (2.0 * PI * i as f64 / n_fft as f64).cos()) as f32).collect();
+    let window: Vec<f32> = (0..n_fft)
+        .map(|i| (0.5 - 0.5 * (2.0 * PI * i as f64 / n_fft as f64).cos()) as f32)
+        .collect();
     let bins = n_fft / 2;
     let (fmin, fmax) = (20.0f64.max(rate / n_fft as f64), rate / 2.0);
     // Map each output row to an FFT bin range.
     let row_bin = |row: usize| -> f64 {
         let t = 1.0 - row as f64 / (height - 1) as f64;
-        let f = if log { fmin * (fmax / fmin).powf(t) } else { t * fmax };
+        let f = if log {
+            fmin * (fmax / fmin).powf(t)
+        } else {
+            t * fmax
+        };
         (f / fmax * bins as f64).clamp(0.0, (bins - 1) as f64)
     };
     let mut db = vec![0f32; width * height];
@@ -637,14 +767,24 @@ fn spectrogram(ctx: &Ctx) -> Result<()> {
         let center = (x as f64 / width as f64 * mono.len() as f64) as isize;
         for (i, b) in buf.iter_mut().enumerate() {
             let idx = center - (n_fft as isize / 2) + i as isize;
-            let s = if idx >= 0 && (idx as usize) < mono.len() { mono[idx as usize] } else { 0.0 };
+            let s = if idx >= 0 && (idx as usize) < mono.len() {
+                mono[idx as usize]
+            } else {
+                0.0
+            };
             *b = rustfft::num_complex::Complex32::new(s * window[i], 0.0);
         }
         fft.process(&mut buf);
-        let mags: Vec<f32> = buf[..bins].iter().map(|c| c.norm() / (n_fft as f32 / 4.0)).collect();
+        let mags: Vec<f32> = buf[..bins]
+            .iter()
+            .map(|c| c.norm() / (n_fft as f32 / 4.0))
+            .collect();
         for y in 0..height {
             let (b0, b1) = (row_bin(y + 1).floor() as usize, row_bin(y).ceil() as usize);
-            let m = mags[b0.min(bins - 1)..=b1.clamp(b0, bins - 1)].iter().cloned().fold(0.0f32, f32::max);
+            let m = mags[b0.min(bins - 1)..=b1.clamp(b0, bins - 1)]
+                .iter()
+                .cloned()
+                .fold(0.0f32, f32::max);
             db[y * width + x] = 20.0 * (m.max(1e-12)).log10();
         }
     }

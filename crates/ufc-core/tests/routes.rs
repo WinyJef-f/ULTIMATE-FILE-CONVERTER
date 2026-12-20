@@ -21,7 +21,9 @@ fn fixtures_dir() -> PathBuf {
 /// Fixture files are named `<fixture-id>.<ext>`.
 fn fixture_index() -> BTreeMap<String, PathBuf> {
     let mut m = BTreeMap::new();
-    for e in std::fs::read_dir(fixtures_dir()).expect("fixtures/files missing; run tools/make-fixtures.sh") {
+    for e in std::fs::read_dir(fixtures_dir())
+        .expect("fixtures/files missing; run tools/make-fixtures.sh")
+    {
         let p = e.unwrap().path();
         let name = p.file_name().unwrap().to_string_lossy().into_owned();
         let id = name.split('.').next().unwrap().to_string();
@@ -48,8 +50,14 @@ struct Outcome {
 #[test]
 fn every_route_converts_its_fixture() {
     let registry = Arc::new(Registry::new());
-    let config = Config { experimental_enabled: true, ..Config::default() };
-    let engines = Arc::new(Engines::discover(&EngineSearch::standard(std::env::var_os("UFC_ENGINE_DIR").map(Into::into), true)));
+    let config = Config {
+        experimental_enabled: true,
+        ..Config::default()
+    };
+    let engines = Arc::new(Engines::discover(&EngineSearch::standard(
+        std::env::var_os("UFC_ENGINE_DIR").map(Into::into),
+        true,
+    )));
     let conv = Converter::new(registry.clone(), config, engines.clone());
     let fixtures = fixture_index();
     let out_root = tempfile::tempdir().unwrap();
@@ -62,7 +70,10 @@ fn every_route_converts_its_fixture() {
         .collect();
     let next = Mutex::new(0usize);
     let results = Mutex::new(Vec::<Outcome>::new());
-    let workers = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(2).clamp(2, 8);
+    let workers = std::thread::available_parallelism()
+        .map(|n| n.get())
+        .unwrap_or(2)
+        .clamp(2, 8);
 
     std::thread::scope(|s| {
         for _ in 0..workers {
@@ -76,7 +87,14 @@ fn every_route_converts_its_fixture() {
                     let Some(r) = routes.get(i) else { break };
                     let fid = r.fixtures.first().copied().unwrap_or(r.from);
                     let engine = format!("{:?}", r.engine);
-                    let mut o = Outcome { route: r.id.clone(), engine, status: "failed", detail: String::new(), output_bytes: 0, duration_ms: 0 };
+                    let mut o = Outcome {
+                        route: r.id.clone(),
+                        engine,
+                        status: "failed",
+                        detail: String::new(),
+                        output_bytes: 0,
+                        duration_ms: 0,
+                    };
                     let Some(input) = fixtures.get(fid) else {
                         o.detail = format!("no fixture '{fid}'");
                         results.lock().unwrap().push(o);
@@ -116,7 +134,13 @@ fn every_route_converts_its_fixture() {
                             o.status = "skipped";
                             o.detail = e.to_string();
                         }
-                        _ => o.detail = format!("{:?}: {}", res.state, res.error.map(|e| e.to_string()).unwrap_or_default()),
+                        _ => {
+                            o.detail = format!(
+                                "{:?}: {}",
+                                res.state,
+                                res.error.map(|e| e.to_string()).unwrap_or_default()
+                            )
+                        }
                     }
                     results.lock().unwrap().push(o);
                 }
@@ -130,9 +154,18 @@ fn every_route_converts_its_fixture() {
         std::fs::write(p, serde_json::to_vec_pretty(&results).unwrap()).unwrap();
     }
     let count = |s: &str| results.iter().filter(|o| o.status == s).count();
-    eprintln!("routes: {} passed, {} skipped, {} failed (of {})", count("passed"), count("skipped"), count("failed"), results.len());
+    eprintln!(
+        "routes: {} passed, {} skipped, {} failed (of {})",
+        count("passed"),
+        count("skipped"),
+        count("failed"),
+        results.len()
+    );
     let require = std::env::var("UFC_REQUIRE_ENGINES").is_ok_and(|v| v == "1");
-    let bad: Vec<_> = results.iter().filter(|o| o.status == "failed" || (require && o.status == "skipped")).collect();
+    let bad: Vec<_> = results
+        .iter()
+        .filter(|o| o.status == "failed" || (require && o.status == "skipped"))
+        .collect();
     for o in &bad {
         eprintln!("  {} {}: {}", o.status.to_uppercase(), o.route, o.detail);
     }

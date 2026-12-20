@@ -57,17 +57,27 @@ impl History {
 
     pub fn open(path: &Path) -> Result<Self> {
         let conn = Connection::open(path).map_err(db_err)?;
-        conn.busy_timeout(std::time::Duration::from_secs(5)).map_err(db_err)?;
-        conn.pragma_update(None, "journal_mode", "WAL").map_err(db_err)?;
-        let h = Self { conn, session: format!("{}-{}", std::process::id(), nanos()) };
+        conn.busy_timeout(std::time::Duration::from_secs(5))
+            .map_err(db_err)?;
+        conn.pragma_update(None, "journal_mode", "WAL")
+            .map_err(db_err)?;
+        let h = Self {
+            conn,
+            session: format!("{}-{}", std::process::id(), nanos()),
+        };
         h.migrate()?;
         Ok(h)
     }
 
     fn migrate(&self) -> Result<()> {
-        let v: i64 = self.conn.pragma_query_value(None, "user_version", |r| r.get(0)).map_err(db_err)?;
+        let v: i64 = self
+            .conn
+            .pragma_query_value(None, "user_version", |r| r.get(0))
+            .map_err(db_err)?;
         if v > SCHEMA_VERSION {
-            return Err(UfcError::invalid(format!("history database version {v} is newer than this build supports")));
+            return Err(UfcError::invalid(format!(
+                "history database version {v} is newer than this build supports"
+            )));
         }
         if v < 1 {
             self.conn
@@ -115,7 +125,10 @@ impl History {
     }
 
     pub fn record_result(&self, r: &JobResult) -> Result<()> {
-        let state = serde_json::to_value(r.state).ok().and_then(|v| v.as_str().map(str::to_owned)).unwrap_or_default();
+        let state = serde_json::to_value(r.state)
+            .ok()
+            .and_then(|v| v.as_str().map(str::to_owned))
+            .unwrap_or_default();
         self.conn
             .execute(
                 "UPDATE jobs SET state = ?1, routes = ?2, output = ?3, error_kind = ?4, error = ?5, input_bytes = ?6,
@@ -143,10 +156,14 @@ impl History {
     pub fn recover_interrupted(&self) -> Result<usize> {
         let mut stmt = self
             .conn
-            .prepare("SELECT id, pid, output_dir FROM jobs WHERE state = 'running' AND session != ?1")
+            .prepare(
+                "SELECT id, pid, output_dir FROM jobs WHERE state = 'running' AND session != ?1",
+            )
             .map_err(db_err)?;
         let rows: Vec<(i64, i64, Option<String>)> = stmt
-            .query_map(params![self.session], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+            .query_map(params![self.session], |r| {
+                Ok((r.get(0)?, r.get(1)?, r.get(2)?))
+            })
             .map_err(db_err)?
             .filter_map(|r| r.ok())
             .collect();
@@ -203,15 +220,24 @@ impl History {
     }
 
     pub fn get(&self, id: i64) -> Result<Option<HistoryEntry>> {
-        Ok(self.recent(usize::MAX >> 1)?.into_iter().find(|e| e.id == id))
+        Ok(self
+            .recent(usize::MAX >> 1)?
+            .into_iter()
+            .find(|e| e.id == id))
     }
 
     pub fn delete(&self, id: i64) -> Result<bool> {
-        Ok(self.conn.execute("DELETE FROM jobs WHERE id = ?1", params![id]).map_err(db_err)? > 0)
+        Ok(self
+            .conn
+            .execute("DELETE FROM jobs WHERE id = ?1", params![id])
+            .map_err(db_err)?
+            > 0)
     }
 
     pub fn clear(&self) -> Result<()> {
-        self.conn.execute_batch("DELETE FROM jobs; VACUUM;").map_err(db_err)
+        self.conn
+            .execute_batch("DELETE FROM jobs; VACUUM;")
+            .map_err(db_err)
     }
 
     pub fn stats(&self) -> Result<HistoryStats> {
@@ -240,13 +266,20 @@ impl History {
             .conn
             .prepare("SELECT target, COUNT(*) FROM jobs WHERE state='completed' GROUP BY target ORDER BY 2 DESC LIMIT 10")
             .map_err(db_err)?;
-        s.by_target = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).map_err(db_err)?.filter_map(|r| r.ok()).collect();
+        s.by_target = stmt
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
+            .map_err(db_err)?
+            .filter_map(|r| r.ok())
+            .collect();
         Ok(s)
     }
 }
 
 fn nanos() -> u128 {
-    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0)
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0)
 }
 
 pub fn partial_prefix() -> String {
@@ -258,7 +291,9 @@ fn remove_partials(dir: &Path, pid: u32) {
     if let Ok(rd) = std::fs::read_dir(dir) {
         for e in rd.flatten() {
             let name = e.file_name();
-            if name.to_string_lossy().starts_with(&prefix) && e.file_type().is_ok_and(|t| t.is_file()) {
+            if name.to_string_lossy().starts_with(&prefix)
+                && e.file_type().is_ok_and(|t| t.is_file())
+            {
                 let _ = std::fs::remove_file(e.path());
             }
         }
@@ -313,7 +348,12 @@ mod tests {
         h.record_start(0, &spec).unwrap();
         // Simulate a crashed process: rewrite pid to one that cannot exist.
         let dead_pid = 0x7FFF_FFF0i64;
-        h.conn.execute("UPDATE jobs SET pid = ?1, session = 'dead'", params![dead_pid]).unwrap();
+        h.conn
+            .execute(
+                "UPDATE jobs SET pid = ?1, session = 'dead'",
+                params![dead_pid],
+            )
+            .unwrap();
         let partial = d.path().join(format!(".ufc-partial-{dead_pid}-abc.jpg"));
         std::fs::write(&partial, b"half").unwrap();
         let h2 = History::open(&db).unwrap();

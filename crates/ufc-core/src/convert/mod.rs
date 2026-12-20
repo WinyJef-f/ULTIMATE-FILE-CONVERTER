@@ -42,9 +42,15 @@ pub struct Ctx<'a> {
 
 impl Ctx<'_> {
     pub fn opt(&self, key: &str) -> &str {
-        self.options.get(key).map(String::as_str).unwrap_or_else(|| {
-            self.route.option(key).map(|o| o.default.as_str()).unwrap_or("")
-        })
+        self.options
+            .get(key)
+            .map(String::as_str)
+            .unwrap_or_else(|| {
+                self.route
+                    .option(key)
+                    .map(|o| o.default.as_str())
+                    .unwrap_or("")
+            })
     }
     pub fn opt_i64(&self, key: &str) -> i64 {
         self.opt(key).parse().unwrap_or(0)
@@ -56,18 +62,24 @@ impl Ctx<'_> {
         self.opt(key) == "true"
     }
     pub fn warn(&self, msg: impl Into<String>) {
-        if let Ok(mut w) = self.warnings.lock() {
-            if w.len() < 100 {
-                w.push(msg.into());
-            }
+        if let Ok(mut w) = self.warnings.lock()
+            && w.len() < 100
+        {
+            w.push(msg.into());
         }
     }
     pub fn check_cancel(&self) -> Result<()> {
-        if self.cancel.is_cancelled() { Err(UfcError::cancelled()) } else { Ok(()) }
+        if self.cancel.is_cancelled() {
+            Err(UfcError::cancelled())
+        } else {
+            Ok(())
+        }
     }
     /// Read a whole input file, refusing inputs above the in-memory limit.
     pub fn read_input(&self) -> Result<Vec<u8>> {
-        let len = std::fs::metadata(self.input).map_err(|e| UfcError::io_at(self.input, e))?.len();
+        let len = std::fs::metadata(self.input)
+            .map_err(|e| UfcError::io_at(self.input, e))?
+            .len();
         if len > self.limits.max_in_memory_input_bytes {
             return Err(UfcError::resource(format!(
                 "input is {} MiB; this route loads the whole file and the limit is {} MiB (Settings → Limits)",
@@ -79,7 +91,10 @@ impl Ctx<'_> {
     }
     pub fn read_input_text(&self) -> Result<String> {
         let bytes = self.read_input()?;
-        let bytes = bytes.strip_prefix(b"\xEF\xBB\xBF").map(<[u8]>::to_vec).unwrap_or(bytes);
+        let bytes = bytes
+            .strip_prefix(b"\xEF\xBB\xBF")
+            .map(<[u8]>::to_vec)
+            .unwrap_or(bytes);
         String::from_utf8(bytes).map_err(|_| UfcError::invalid("input is not valid UTF-8 text"))
     }
     pub fn write_output(&self, bytes: &[u8]) -> Result<()> {

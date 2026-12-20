@@ -8,9 +8,14 @@ use image::{DynamicImage, ImageFormat, ImageReader};
 use std::io::{BufWriter, Write};
 
 /// Formats the built-in engine decodes.
-pub const READ: &[&str] = &["png", "jpeg", "gif", "webp", "tiff", "bmp", "ico", "tga", "qoi", "pnm", "hdr", "exr", "dds", "jxl"];
+pub const READ: &[&str] = &[
+    "png", "jpeg", "gif", "webp", "tiff", "bmp", "ico", "tga", "qoi", "pnm", "hdr", "exr", "dds",
+    "jxl",
+];
 /// Formats the built-in engine encodes.
-pub const WRITE: &[&str] = &["png", "jpeg", "gif", "webp", "tiff", "bmp", "ico", "tga", "qoi", "pnm", "hdr", "exr", "avif"];
+pub const WRITE: &[&str] = &[
+    "png", "jpeg", "gif", "webp", "tiff", "bmp", "ico", "tga", "qoi", "pnm", "hdr", "exr", "avif",
+];
 
 fn lossy_target(to: &str) -> bool {
     matches!(to, "jpeg" | "avif")
@@ -20,19 +25,69 @@ fn lossy_target(to: &str) -> bool {
 pub fn output_options(to: &str) -> Vec<OptionSpec> {
     let mut o = Vec::new();
     match to {
-        "jpeg" => o.push(OptionSpec::int("quality", "Quality", 1, 100, 90, "JPEG quality (higher is larger and better)")),
+        "jpeg" => o.push(OptionSpec::int(
+            "quality",
+            "Quality",
+            1,
+            100,
+            90,
+            "JPEG quality (higher is larger and better)",
+        )),
         "avif" => {
-            o.push(OptionSpec::int("quality", "Quality", 1, 100, 80, "AVIF quality (higher is larger and better)"));
-            o.push(OptionSpec::int("speed", "Encoder speed", 1, 10, 6, "1 = slowest/smallest, 10 = fastest").advanced());
+            o.push(OptionSpec::int(
+                "quality",
+                "Quality",
+                1,
+                100,
+                80,
+                "AVIF quality (higher is larger and better)",
+            ));
+            o.push(
+                OptionSpec::int(
+                    "speed",
+                    "Encoder speed",
+                    1,
+                    10,
+                    6,
+                    "1 = slowest/smallest, 10 = fastest",
+                )
+                .advanced(),
+            );
         }
         "png" => o.push(
-            OptionSpec::choice("compression", "Compression", &["fast", "default", "best"], "default", "PNG compression effort")
-                .advanced(),
+            OptionSpec::choice(
+                "compression",
+                "Compression",
+                &["fast", "default", "best"],
+                "default",
+                "PNG compression effort",
+            )
+            .advanced(),
         ),
         _ => {}
     }
-    o.push(OptionSpec::int("max_width", "Max width", 0, 65_535, 0, "Downscale to at most this width (0 = keep)").advanced());
-    o.push(OptionSpec::int("max_height", "Max height", 0, 65_535, 0, "Downscale to at most this height (0 = keep)").advanced());
+    o.push(
+        OptionSpec::int(
+            "max_width",
+            "Max width",
+            0,
+            65_535,
+            0,
+            "Downscale to at most this width (0 = keep)",
+        )
+        .advanced(),
+    );
+    o.push(
+        OptionSpec::int(
+            "max_height",
+            "Max height",
+            0,
+            65_535,
+            0,
+            "Downscale to at most this height (0 = keep)",
+        )
+        .advanced(),
+    );
     o
 }
 
@@ -44,7 +99,8 @@ pub fn register(routes: &mut Vec<Route>) {
             }
             let multi = matches!(from, "gif" | "webp" | "tiff" | "ico");
             let hdr_src = matches!(from, "hdr" | "exr");
-            let fidelity = if lossy_target(to) || (hdr_src && !matches!(to, "hdr" | "exr" | "tiff")) {
+            let fidelity = if lossy_target(to) || (hdr_src && !matches!(to, "hdr" | "exr" | "tiff"))
+            {
                 Fidelity::Lossy
             } else if multi {
                 Fidelity::Partial
@@ -63,7 +119,11 @@ pub fn register(routes: &mut Vec<Route>) {
                 _ => {}
             }
             desc.push_str(" Metadata (EXIF, ICC) is not copied.");
-            let fidelity = if to == "gif" && fidelity == Fidelity::Lossless { Fidelity::Lossy } else { fidelity };
+            let fidelity = if to == "gif" && fidelity == Fidelity::Lossless {
+                Fidelity::Lossy
+            } else {
+                fidelity
+            };
             routes.push(
                 RouteBuilder::new(from, to, EngineKind::Builtin, convert)
                     .describe(desc)
@@ -77,7 +137,14 @@ pub fn register(routes: &mut Vec<Route>) {
         }
     }
     for &to in WRITE {
-        let mut opts = vec![OptionSpec::float("scale", "Scale", 0.05, 32.0, 1.0, "Render scale relative to the SVG's size")];
+        let mut opts = vec![OptionSpec::float(
+            "scale",
+            "Scale",
+            0.05,
+            32.0,
+            1.0,
+            "Render scale relative to the SVG's size",
+        )];
         opts.extend(output_options(to));
         routes.push(
             RouteBuilder::new("svg", to, EngineKind::Builtin, convert_svg)
@@ -132,7 +199,8 @@ pub fn decode(ctx: &Ctx, from: &str) -> Result<DynamicImage> {
         check_pixels(ctx, w, h)?;
         return Ok(DynamicImage::from_decoder(dec)?);
     }
-    let fmt = image_format(from).ok_or_else(|| UfcError::unsupported(format!("cannot decode {from}")))?;
+    let fmt =
+        image_format(from).ok_or_else(|| UfcError::unsupported(format!("cannot decode {from}")))?;
     let mut probe = ImageReader::open(ctx.input).map_err(|e| UfcError::io_at(ctx.input, e))?;
     probe.set_format(fmt);
     let (w, h) = probe.into_dimensions()?;
@@ -190,16 +258,31 @@ fn apply_resize(ctx: &Ctx, img: DynamicImage) -> DynamicImage {
 
 /// Encode `img` to `ctx.output` as `to`, honouring the route's options.
 fn is_float(img: &DynamicImage) -> bool {
-    matches!(img, DynamicImage::ImageRgb32F(_) | DynamicImage::ImageRgba32F(_))
+    matches!(
+        img,
+        DynamicImage::ImageRgb32F(_) | DynamicImage::ImageRgba32F(_)
+    )
 }
 
 fn linear_to_srgb(v: f32) -> f32 {
-    let v = if v.is_finite() { v.clamp(0.0, 1.0) } else { 0.0 };
-    if v <= 0.003_130_8 { v * 12.92 } else { 1.055 * v.powf(1.0 / 2.4) - 0.055 }
+    let v = if v.is_finite() {
+        v.clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    if v <= 0.003_130_8 {
+        v * 12.92
+    } else {
+        1.055 * v.powf(1.0 / 2.4) - 0.055
+    }
 }
 
 fn srgb_to_linear(v: f32) -> f32 {
-    if v <= 0.040_45 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) }
+    if v <= 0.040_45 {
+        v / 12.92
+    } else {
+        ((v + 0.055) / 1.055).powf(2.4)
+    }
 }
 
 /// Moves between scene-linear float images (HDR, EXR) and display-referred
@@ -217,7 +300,11 @@ fn match_transfer(img: DynamicImage, to: &str) -> DynamicImage {
         }
         let has_alpha = img.color().has_alpha();
         let d = DynamicImage::ImageRgba32F(f);
-        if has_alpha { DynamicImage::ImageRgba16(d.to_rgba16()) } else { DynamicImage::ImageRgb16(d.to_rgb16()) }
+        if has_alpha {
+            DynamicImage::ImageRgba16(d.to_rgba16())
+        } else {
+            DynamicImage::ImageRgb16(d.to_rgb16())
+        }
     } else if !is_float(&img) && float_target {
         let mut f = img.to_rgba32f();
         for p in f.pixels_mut() {
@@ -226,7 +313,11 @@ fn match_transfer(img: DynamicImage, to: &str) -> DynamicImage {
             }
         }
         let d = DynamicImage::ImageRgba32F(f);
-        if img.color().has_alpha() { d } else { DynamicImage::ImageRgb32F(d.to_rgb32f()) }
+        if img.color().has_alpha() {
+            d
+        } else {
+            DynamicImage::ImageRgb32F(d.to_rgb32f())
+        }
     } else {
         img
     }
@@ -250,13 +341,19 @@ pub fn encode(ctx: &Ctx, img: DynamicImage, to: &str) -> Result<()> {
                 "best" => CompressionType::Best,
                 _ => CompressionType::Default,
             };
-            img.write_with_encoder(PngEncoder::new_with_quality(&mut w, ct, FilterType::Adaptive))?;
+            img.write_with_encoder(PngEncoder::new_with_quality(
+                &mut w,
+                ct,
+                FilterType::Adaptive,
+            ))?;
         }
         "avif" => {
             let q = ctx.opt_i64("quality").clamp(1, 100) as u8;
             let s = ctx.opt_i64("speed").clamp(1, 10) as u8;
             let rgba = DynamicImage::ImageRgba8(img.to_rgba8());
-            rgba.write_with_encoder(image::codecs::avif::AvifEncoder::new_with_speed_quality(&mut w, s, q))?;
+            rgba.write_with_encoder(image::codecs::avif::AvifEncoder::new_with_speed_quality(
+                &mut w, s, q,
+            ))?;
         }
         "ico" => {
             let img = if img.width() > 256 || img.height() > 256 {
@@ -266,7 +363,9 @@ pub fn encode(ctx: &Ctx, img: DynamicImage, to: &str) -> Result<()> {
             };
             DynamicImage::ImageRgba8(img.to_rgba8()).write_to(&mut w, ImageFormat::Ico)?;
         }
-        "pnm" => DynamicImage::ImageRgb8(flatten_on_white(&img)).write_to(&mut w, ImageFormat::Pnm)?,
+        "pnm" => {
+            DynamicImage::ImageRgb8(flatten_on_white(&img)).write_to(&mut w, ImageFormat::Pnm)?
+        }
         "hdr" => DynamicImage::ImageRgb32F(img.to_rgb32f()).write_to(&mut w, ImageFormat::Hdr)?,
         "exr" => {
             let conv = if img.color().has_alpha() {
@@ -282,17 +381,34 @@ pub fn encode(ctx: &Ctx, img: DynamicImage, to: &str) -> Result<()> {
             } else {
                 DynamicImage::ImageRgb8(img.to_rgb8())
             };
-            let conv = if to == "gif" { DynamicImage::ImageRgba8(conv.to_rgba8()) } else { conv };
+            let conv = if to == "gif" {
+                DynamicImage::ImageRgba8(conv.to_rgba8())
+            } else {
+                conv
+            };
             conv.write_to(&mut w, image_format(to).unwrap())?
         }
         "tiff" => {
             let conv = match img {
-                DynamicImage::ImageRgb32F(_) | DynamicImage::ImageRgba32F(_) => DynamicImage::ImageRgba32F(img.to_rgba32f()),
-                DynamicImage::ImageLuma16(_) | DynamicImage::ImageLumaA16(_) | DynamicImage::ImageRgb16(_) | DynamicImage::ImageRgba16(_) => {
-                    if img.color().has_alpha() { DynamicImage::ImageRgba16(img.to_rgba16()) } else { DynamicImage::ImageRgb16(img.to_rgb16()) }
+                DynamicImage::ImageRgb32F(_) | DynamicImage::ImageRgba32F(_) => {
+                    DynamicImage::ImageRgba32F(img.to_rgba32f())
+                }
+                DynamicImage::ImageLuma16(_)
+                | DynamicImage::ImageLumaA16(_)
+                | DynamicImage::ImageRgb16(_)
+                | DynamicImage::ImageRgba16(_) => {
+                    if img.color().has_alpha() {
+                        DynamicImage::ImageRgba16(img.to_rgba16())
+                    } else {
+                        DynamicImage::ImageRgb16(img.to_rgb16())
+                    }
                 }
                 other => {
-                    if other.color().has_alpha() { DynamicImage::ImageRgba8(other.to_rgba8()) } else { DynamicImage::ImageRgb8(other.to_rgb8()) }
+                    if other.color().has_alpha() {
+                        DynamicImage::ImageRgba8(other.to_rgba8())
+                    } else {
+                        DynamicImage::ImageRgb8(other.to_rgb8())
+                    }
                 }
             };
             conv.write_to(&mut w, ImageFormat::Tiff)?
@@ -330,7 +446,11 @@ fn font_resolver() -> &'static resvg::usvg::FontdbResolver {
 /// Parse SVG bytes with external resource loading disabled: only `data:` URLs
 /// are resolved; files and network URLs referenced by the SVG are ignored.
 pub fn parse_svg_bytes(data: &[u8]) -> Result<resvg::usvg::Tree> {
-    let opt = resvg::usvg::Options { resources_dir: None, font_family: "DejaVu Sans".into(), ..Default::default() };
+    let opt = resvg::usvg::Options {
+        resources_dir: None,
+        font_family: "DejaVu Sans".into(),
+        ..Default::default()
+    };
     let resolvers = resvg::usvg::Resolvers {
         image_href: resvg::usvg::ImageHrefResolver {
             resolve_data: resvg::usvg::ImageHrefResolver::default_data_resolver(),
@@ -338,7 +458,8 @@ pub fn parse_svg_bytes(data: &[u8]) -> Result<resvg::usvg::Tree> {
         },
         font: font_resolver(),
     };
-    resvg::usvg::Tree::from_data(data, &opt, &resolvers).map_err(|e| UfcError::invalid(format!("invalid SVG: {e}")))
+    resvg::usvg::Tree::from_data(data, &opt, &resolvers)
+        .map_err(|e| UfcError::invalid(format!("invalid SVG: {e}")))
 }
 
 pub fn parse_svg(ctx: &Ctx) -> Result<resvg::usvg::Tree> {
@@ -348,11 +469,19 @@ pub fn parse_svg(ctx: &Ctx) -> Result<resvg::usvg::Tree> {
 fn convert_svg(ctx: &Ctx) -> Result<()> {
     let tree = parse_svg(ctx)?;
     let scale = ctx.opt_f64("scale").clamp(0.05, 32.0) as f32;
-    let size = tree.size().to_int_size().scale_by(scale).ok_or_else(|| UfcError::invalid("SVG has no size"))?;
+    let size = tree
+        .size()
+        .to_int_size()
+        .scale_by(scale)
+        .ok_or_else(|| UfcError::invalid("SVG has no size"))?;
     check_pixels(ctx, size.width(), size.height())?;
     let mut pixmap = resvg::tiny_skia::Pixmap::new(size.width(), size.height())
         .ok_or_else(|| UfcError::resource("could not allocate render surface"))?;
-    resvg::render(&tree, resvg::tiny_skia::Transform::from_scale(scale, scale), &mut pixmap.as_mut());
+    resvg::render(
+        &tree,
+        resvg::tiny_skia::Transform::from_scale(scale, scale),
+        &mut pixmap.as_mut(),
+    );
     ctx.check_cancel()?;
     // tiny-skia stores premultiplied RGBA; convert to straight alpha.
     let mut rgba = image::RgbaImage::new(size.width(), size.height());

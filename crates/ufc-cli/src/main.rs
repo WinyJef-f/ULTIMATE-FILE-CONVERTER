@@ -161,8 +161,12 @@ enum ConfigCmd {
 
 #[derive(Subcommand)]
 enum RoutesCmd {
-    Enable { ids: Vec<String> },
-    Disable { ids: Vec<String> },
+    Enable {
+        ids: Vec<String>,
+    },
+    Disable {
+        ids: Vec<String>,
+    },
     /// Re-enable all routes and turn the experimental master switch off.
     Reset,
 }
@@ -181,11 +185,16 @@ struct App {
 
 impl App {
     fn engines(&self) -> Arc<Engines> {
-        let search = EngineSearch::standard(self.config.engine_dir.clone(), self.config.allow_system_engines);
+        let search = EngineSearch::standard(
+            self.config.engine_dir.clone(),
+            self.config.allow_system_engines,
+        );
         Arc::new(Engines::discover(&search))
     }
     fn save(&self) -> Result<()> {
-        self.config.save(&self.config_path).map_err(|e| anyhow!(e.message))
+        self.config
+            .save(&self.config_path)
+            .map_err(|e| anyhow!(e.message))
     }
 }
 
@@ -205,13 +214,27 @@ fn run(cli: Cli) -> Result<ExitCode> {
         Some(p) => p,
         None => Config::default_path().map_err(|e| anyhow!(e.message))?,
     };
-    let config = Config::load_or_default(&config_path).map_err(|e| anyhow!("{}: {}", config_path.display(), e.message))?;
-    let app = App { config_path, config, registry: Arc::new(Registry::new()) };
+    let config = Config::load_or_default(&config_path)
+        .map_err(|e| anyhow!("{}: {}", config_path.display(), e.message))?;
+    let app = App {
+        config_path,
+        config,
+        registry: Arc::new(Registry::new()),
+    };
     match cli.cmd {
         Cmd::Formats { json, category } => cmd_formats(&app, json, category),
-        Cmd::Routes { from, to, experimental, json } => cmd_routes(&app, from, to, experimental, json),
+        Cmd::Routes {
+            from,
+            to,
+            experimental,
+            json,
+        } => cmd_routes(&app, from, to, experimental, json),
         Cmd::Detect { files, json } => cmd_detect(files, json),
-        Cmd::Targets { file, experimental, json } => cmd_targets(&app, file, experimental, json),
+        Cmd::Targets {
+            file,
+            experimental,
+            json,
+        } => cmd_targets(&app, file, experimental, json),
         Cmd::Convert(args) => cmd_convert(app, args),
         Cmd::Config { action } => cmd_config(app, action),
         Cmd::Doctor { json } => cmd_doctor(&app, json),
@@ -239,7 +262,10 @@ fn cmd_formats(app: &App, json: bool, category: Option<String>) -> Result<ExitCo
     if json {
         println!("{}", serde_json::to_string_pretty(&list)?);
     } else {
-        println!("{:<8} {:<34} {:<9} {:<5} {:<5} EXTENSIONS", "ID", "NAME", "CATEGORY", "READ", "WRITE");
+        println!(
+            "{:<8} {:<34} {:<9} {:<5} {:<5} EXTENSIONS",
+            "ID", "NAME", "CATEGORY", "READ", "WRITE"
+        );
         for f in &list {
             println!(
                 "{:<8} {:<34} {:<9} {:<5} {:<5} {}",
@@ -248,7 +274,13 @@ fn cmd_formats(app: &App, json: bool, category: Option<String>) -> Result<ExitCo
                 f["category"].as_str().unwrap(),
                 yn(f["read"].as_bool().unwrap()),
                 yn(f["write"].as_bool().unwrap()),
-                f["extensions"].as_array().unwrap().iter().map(|e| e.as_str().unwrap()).collect::<Vec<_>>().join(", ")
+                f["extensions"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|e| e.as_str().unwrap())
+                    .collect::<Vec<_>>()
+                    .join(", ")
             );
         }
     }
@@ -259,15 +291,25 @@ fn yn(b: bool) -> &'static str {
     if b { "yes" } else { "-" }
 }
 
-fn cmd_routes(app: &App, from: Option<String>, to: Option<String>, experimental: bool, json: bool) -> Result<ExitCode> {
+fn cmd_routes(
+    app: &App,
+    from: Option<String>,
+    to: Option<String>,
+    experimental: bool,
+    json: bool,
+) -> Result<ExitCode> {
     let engines = app.engines();
-    let norm = |s: Option<String>| s.map(|s| format::by_id(&s).map(|f| f.id.to_string()).unwrap_or(s));
+    let norm =
+        |s: Option<String>| s.map(|s| format::by_id(&s).map(|f| f.id.to_string()).unwrap_or(s));
     let (from, to) = (norm(from), norm(to));
     let rows: Vec<_> = app
         .registry
         .routes()
         .iter()
-        .filter(|r| from.as_deref().is_none_or(|f| r.from == f || (experimental && r.from == "bin")))
+        .filter(|r| {
+            from.as_deref()
+                .is_none_or(|f| r.from == f || (experimental && r.from == "bin"))
+        })
         .filter(|r| to.as_deref().is_none_or(|t| r.to == t))
         .filter(|r| experimental || r.class == ufc_core::route::RouteClass::Standard)
         .map(|r| {
@@ -287,7 +329,11 @@ fn cmd_routes(app: &App, from: Option<String>, to: Option<String>, experimental:
             eprintln!("no matching routes");
         }
         for r in &rows {
-            let avail = if r["engine_available"].as_bool().unwrap() { "" } else { " [engine missing]" };
+            let avail = if r["engine_available"].as_bool().unwrap() {
+                ""
+            } else {
+                " [engine missing]"
+            };
             println!(
                 "{:<26} {:<12} {:<12} {:<11} {}{}",
                 r["id"].as_str().unwrap(),
@@ -322,33 +368,53 @@ fn cmd_detect(files: Vec<PathBuf>, json: bool) -> Result<ExitCode> {
     } else {
         for d in &out {
             if let Some(e) = d.get("error") {
-                println!("{}: error: {}", d["path"].as_str().unwrap_or("?"), e.as_str().unwrap_or(""));
+                println!(
+                    "{}: error: {}",
+                    d["path"].as_str().unwrap_or("?"),
+                    e.as_str().unwrap_or("")
+                );
             } else {
                 println!(
                     "{}: {} ({}){}",
                     d["path"].as_str().unwrap_or("?"),
                     d["name"].as_str().unwrap_or("unknown"),
                     d["confidence"].as_str().unwrap_or(""),
-                    d["note"].as_str().map(|n| format!(" — {n}")).unwrap_or_default()
+                    d["note"]
+                        .as_str()
+                        .map(|n| format!(" — {n}"))
+                        .unwrap_or_default()
                 );
             }
         }
     }
-    Ok(if failed { ExitCode::from(1) } else { ExitCode::SUCCESS })
+    Ok(if failed {
+        ExitCode::from(1)
+    } else {
+        ExitCode::SUCCESS
+    })
 }
 
 fn cmd_targets(app: &App, file: PathBuf, experimental: bool, json: bool) -> Result<ExitCode> {
-    let det = ufc_core::detect::detect_path(&file).with_context(|| format!("reading {}", file.display()))?;
+    let det = ufc_core::detect::detect_path(&file)
+        .with_context(|| format!("reading {}", file.display()))?;
     let from = match det.format {
         Some(f) => f.id,
         None if experimental => "bin",
-        None => return Err(anyhow!("unrecognised format{}", det.note.map(|n| format!(": {n}")).unwrap_or_default())),
+        None => {
+            return Err(anyhow!(
+                "unrecognised format{}",
+                det.note.map(|n| format!(": {n}")).unwrap_or_default()
+            ));
+        }
     };
     let engines = app.engines();
     let conv = Converter::new(app.registry.clone(), app.config.clone(), engines);
     let targets = conv.planner().targets(from, experimental);
     if json {
-        println!("{}", serde_json::to_string_pretty(&json!({"detected": from, "targets": targets}))?);
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&json!({"detected": from, "targets": targets}))?
+        );
     } else {
         println!("{} detected as {from}", file.display());
         for t in targets.iter().filter(|t| experimental || !t.experimental) {
@@ -356,7 +422,13 @@ fn cmd_targets(app: &App, file: PathBuf, experimental: bool, json: bool) -> Resu
                 None => "available".to_string(),
                 Some(b) => format!("{b:?}").to_lowercase(),
             };
-            println!("  {:<8} {:<34} {:<14} via {}", t.format, t.name, state, t.route_ids.join(" → "));
+            println!(
+                "  {:<8} {:<34} {:<14} via {}",
+                t.format,
+                t.name,
+                state,
+                t.route_ids.join(" → ")
+            );
         }
     }
     Ok(ExitCode::SUCCESS)
@@ -368,7 +440,10 @@ fn expand_inputs(inputs: &[PathBuf], recursive: bool) -> Result<Vec<PathBuf>> {
         let meta = std::fs::metadata(p).with_context(|| format!("cannot read {}", p.display()))?;
         if meta.is_dir() {
             if !recursive {
-                return Err(anyhow!("{} is a directory; pass --recursive to convert its contents", p.display()));
+                return Err(anyhow!(
+                    "{} is a directory; pass --recursive to convert its contents",
+                    p.display()
+                ));
             }
             walk(p, &mut out)?;
         } else {
@@ -396,14 +471,17 @@ fn walk(dir: &Path, out: &mut Vec<PathBuf>) -> Result<()> {
 fn parse_options(raw: &[String]) -> Result<BTreeMap<String, String>> {
     let mut m = BTreeMap::new();
     for o in raw {
-        let (k, v) = o.split_once('=').ok_or_else(|| anyhow!("option '{o}' must be KEY=VALUE"))?;
+        let (k, v) = o
+            .split_once('=')
+            .ok_or_else(|| anyhow!("option '{o}' must be KEY=VALUE"))?;
         m.insert(k.trim().to_string(), v.to_string());
     }
     Ok(m)
 }
 
 fn cmd_convert(mut app: App, a: ConvertArgs) -> Result<ExitCode> {
-    let target = format::by_id(&a.to).ok_or_else(|| anyhow!("unknown target format '{}' (see `ufc formats`)", a.to))?;
+    let target = format::by_id(&a.to)
+        .ok_or_else(|| anyhow!("unknown target format '{}' (see `ufc formats`)", a.to))?;
     let options = parse_options(&a.options)?;
     let inputs = expand_inputs(&a.inputs, a.recursive)?;
     if inputs.is_empty() {
@@ -418,7 +496,11 @@ fn cmd_convert(mut app: App, a: ConvertArgs) -> Result<ExitCode> {
         CollisionArg::Skip => Collision::Skip,
     });
     let engines = app.engines();
-    let history = if app.config.history_enabled && !a.dry_run { History::open_default().ok() } else { None };
+    let history = if app.config.history_enabled && !a.dry_run {
+        History::open_default().ok()
+    } else {
+        None
+    };
     if let Some(h) = &history {
         let _ = h.recover_interrupted();
     }
@@ -469,7 +551,13 @@ fn cmd_convert(mut app: App, a: ConvertArgs) -> Result<ExitCode> {
             let pct = (p * 100.0) as i32;
             let mut seen = last_pct.lock().unwrap();
             if seen.insert(ev.job, pct) != Some(pct) {
-                eprint!("\r\x1b[2K[{}/{}] {} {:>3}%", ev.job + 1, total, names[ev.job as usize], pct);
+                eprint!(
+                    "\r\x1b[2K[{}/{}] {} {:>3}%",
+                    ev.job + 1,
+                    total,
+                    names[ev.job as usize],
+                    pct
+                );
             }
         }
     };
@@ -484,9 +572,15 @@ fn cmd_convert(mut app: App, a: ConvertArgs) -> Result<ExitCode> {
             let _ = h.record_result(r);
         }
     }
-    let failed: Vec<_> = results.iter().filter(|r| matches!(r.state, JobState::Failed | JobState::Cancelled)).collect();
+    let failed: Vec<_> = results
+        .iter()
+        .filter(|r| matches!(r.state, JobState::Failed | JobState::Cancelled))
+        .collect();
     if a.json {
-        println!("{}", serde_json::to_string_pretty(&json!({ "results": results }))?);
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&json!({ "results": results }))?
+        );
     } else {
         if !quiet && tty {
             eprint!("\r\x1b[2K");
@@ -497,8 +591,15 @@ fn cmd_convert(mut app: App, a: ConvertArgs) -> Result<ExitCode> {
                     "{} {} → {}{}",
                     if a.dry_run { "plan" } else { "ok  " },
                     r.input.display(),
-                    r.output.as_ref().map(|p| p.display().to_string()).unwrap_or_default(),
-                    r.plan.as_ref().filter(|p| p.route_ids.len() > 1 || a.dry_run).map(|p| format!("  [{}]", p.route_ids.join(" → "))).unwrap_or_default()
+                    r.output
+                        .as_ref()
+                        .map(|p| p.display().to_string())
+                        .unwrap_or_default(),
+                    r.plan
+                        .as_ref()
+                        .filter(|p| p.route_ids.len() > 1 || a.dry_run)
+                        .map(|p| format!("  [{}]", p.route_ids.join(" → ")))
+                        .unwrap_or_default()
                 ),
                 JobState::Skipped => println!("skip {} (output exists)", r.input.display()),
                 _ => {
@@ -526,7 +627,10 @@ fn exit_for(results: &[ufc_core::JobResult], failed: &[&ufc_core::JobResult]) ->
     if failed.iter().any(|r| r.state == JobState::Cancelled) {
         return ExitCode::from(130);
     }
-    let kinds: std::collections::BTreeSet<_> = failed.iter().filter_map(|r| r.error.as_ref().map(|e| e.kind.exit_code())).collect();
+    let kinds: std::collections::BTreeSet<_> = failed
+        .iter()
+        .filter_map(|r| r.error.as_ref().map(|e| e.kind.exit_code()))
+        .collect();
     if results.len() == 1 || kinds.len() == 1 {
         return ExitCode::from(*kinds.iter().next().unwrap_or(&1) as u8);
     }
@@ -546,7 +650,14 @@ fn cmd_config(mut app: App, action: ConfigCmd) -> Result<ExitCode> {
         ConfigCmd::Experimental { state } => {
             app.config.experimental_enabled = matches!(state, OnOff::On);
             app.save()?;
-            println!("experimental routes: {}", if app.config.experimental_enabled { "on" } else { "off" });
+            println!(
+                "experimental routes: {}",
+                if app.config.experimental_enabled {
+                    "on"
+                } else {
+                    "off"
+                }
+            );
         }
         ConfigCmd::Routes { action } => match action {
             RoutesCmd::Enable { ids } | RoutesCmd::Disable { ids } if ids.is_empty() => {
@@ -584,7 +695,13 @@ fn cmd_config(mut app: App, action: ConfigCmd) -> Result<ExitCode> {
                 }
             };
             match key.as_str() {
-                "output-dir" => c.output_dir = if value.is_empty() || value == "none" { None } else { Some(PathBuf::from(&value)) },
+                "output-dir" => {
+                    c.output_dir = if value.is_empty() || value == "none" {
+                        None
+                    } else {
+                        Some(PathBuf::from(&value))
+                    }
+                }
                 "collision" => {
                     c.collision = match value.as_str() {
                         "rename" => Collision::Rename,
@@ -593,7 +710,9 @@ fn cmd_config(mut app: App, action: ConfigCmd) -> Result<ExitCode> {
                         _ => return Err(anyhow!("collision must be rename, overwrite or skip")),
                     }
                 }
-                "concurrency" => c.concurrency = value.parse().context("concurrency must be a number")?,
+                "concurrency" => {
+                    c.concurrency = value.parse().context("concurrency must be a number")?
+                }
                 "history" => c.history_enabled = b(&value)?,
                 "advanced" => c.advanced_mode = b(&value)?,
                 "update-check" => c.update_check_enabled = b(&value)?,
@@ -629,7 +748,10 @@ fn cmd_doctor(app: &App, json: bool) -> Result<ExitCode> {
     let usable = reg
         .routes()
         .iter()
-        .filter(|r| engines.available(r.engine) && app.config.route_state(r) == ufc_core::config::RouteState::Enabled)
+        .filter(|r| {
+            engines.available(r.engine)
+                && app.config.route_state(r) == ufc_core::config::RouteState::Enabled
+        })
         .count();
     let report = json!({
         "version": ufc_core::VERSION,
@@ -646,9 +768,21 @@ fn cmd_doctor(app: &App, json: bool) -> Result<ExitCode> {
     if json {
         println!("{}", serde_json::to_string_pretty(&report)?);
     } else {
-        println!("Ultimate File Converter {} ({}/{})", ufc_core::VERSION, std::env::consts::OS, std::env::consts::ARCH);
+        println!(
+            "Ultimate File Converter {} ({}/{})",
+            ufc_core::VERSION,
+            std::env::consts::OS,
+            std::env::consts::ARCH
+        );
         println!("config: {}", app.config_path.display());
-        println!("experimental routes: {}", if app.config.experimental_enabled { "on" } else { "off" });
+        println!(
+            "experimental routes: {}",
+            if app.config.experimental_enabled {
+                "on"
+            } else {
+                "off"
+            }
+        );
         println!("routes: {usable} usable of {total}");
         for s in engines.statuses() {
             println!(
@@ -656,7 +790,15 @@ fn cmd_doctor(app: &App, json: bool) -> Result<ExitCode> {
                 s.engine.label(),
                 if s.available { "available" } else { "missing" },
                 s.version.clone().unwrap_or_default(),
-                s.source.map(|src| format!("  [{src:?}{}]", s.path.as_ref().map(|p| format!(" {}", p.display())).unwrap_or_default())).unwrap_or_default()
+                s.source
+                    .map(|src| format!(
+                        "  [{src:?}{}]",
+                        s.path
+                            .as_ref()
+                            .map(|p| format!(" {}", p.display()))
+                            .unwrap_or_default()
+                    ))
+                    .unwrap_or_default()
             );
             if let Some(d) = &s.detail
                 && !s.available
@@ -683,7 +825,13 @@ fn cmd_history(app: &App, limit: usize, clear: bool, json: bool) -> Result<ExitC
             eprintln!("(history recording is disabled)");
         }
         for r in rows {
-            println!("{} {:<9} {} → {}", r.finished_at.as_deref().unwrap_or(&r.started_at), r.state, r.input, r.output.unwrap_or_default());
+            println!(
+                "{} {:<9} {} → {}",
+                r.finished_at.as_deref().unwrap_or(&r.started_at),
+                r.state,
+                r.input,
+                r.output.unwrap_or_default()
+            );
         }
     }
     Ok(ExitCode::SUCCESS)

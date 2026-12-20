@@ -73,7 +73,10 @@ pub type Result<T, E = UfcError> = std::result::Result<T, E>;
 
 impl UfcError {
     pub fn new(kind: ErrorKind, message: impl Into<String>) -> Self {
-        Self { kind, message: message.into() }
+        Self {
+            kind,
+            message: message.into(),
+        }
     }
     pub fn unsupported(m: impl Into<String>) -> Self {
         Self::new(ErrorKind::Unsupported, m)
@@ -110,8 +113,15 @@ impl UfcError {
             }
             _ => ErrorKind::Io,
         };
-        let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-        Self::new(kind, format!("{name}: {e}"))
+        let name = path
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        if name.is_empty() {
+            Self::new(kind, e.to_string())
+        } else {
+            Self::new(kind, format!("{name}: {e}"))
+        }
     }
 }
 
@@ -129,8 +139,32 @@ impl From<image::ImageError> for UfcError {
             E::Unsupported(u) => UfcError::unsupported(u.to_string()),
             E::Decoding(d) => UfcError::invalid(format!("could not decode image: {d}")),
             E::Encoding(en) => UfcError::internal(format!("image encoding failed: {en}")),
+            E::IoError(io)
+                if matches!(
+                    io.kind(),
+                    std::io::ErrorKind::UnexpectedEof | std::io::ErrorKind::InvalidData
+                ) =>
+            {
+                UfcError::invalid(format!("image data is truncated or corrupt: {io}"))
+            }
             E::IoError(io) => io.into(),
             E::Parameter(p) => UfcError::invalid(p.to_string()),
         }
+    }
+}
+
+/// Formats a byte count with binary units, e.g. `8 MiB`, `1.5 GiB`.
+pub fn human_bytes(n: u64) -> String {
+    const UNITS: [&str; 5] = ["bytes", "KiB", "MiB", "GiB", "TiB"];
+    let mut v = n as f64;
+    let mut u = 0;
+    while v >= 1024.0 && u < UNITS.len() - 1 {
+        v /= 1024.0;
+        u += 1;
+    }
+    if u == 0 || v.fract() < 0.05 {
+        format!("{} {}", v.round() as u64, UNITS[u])
+    } else {
+        format!("{v:.1} {}", UNITS[u])
     }
 }

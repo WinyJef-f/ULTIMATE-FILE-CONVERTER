@@ -26,7 +26,9 @@ pub fn register(routes: &mut Vec<Route>) {
             }
             let lossy_src = matches!(from, "mp3" | "ogg" | "aac" | "m4a");
             let desc = if lossy_src {
-                format!("Decodes {from} to PCM and stores it as {to}. Output is a lossless copy of the decoded audio; it cannot restore quality lost by the original lossy encoding.")
+                format!(
+                    "Decodes {from} to PCM and stores it as {to}. Output is a lossless copy of the decoded audio; it cannot restore quality lost by the original lossy encoding."
+                )
             } else {
                 format!("Decodes {from} PCM and stores it losslessly as {to} (24-bit maximum).")
             };
@@ -35,8 +37,14 @@ pub fn register(routes: &mut Vec<Route>) {
                     .describe(desc)
                     .fidelity(Fidelity::Lossless)
                     .options(vec![
-                        OptionSpec::choice("bit_depth", "Bit depth", &["auto", "16", "24"], "auto", "auto keeps the source depth (16 or 24 bit)")
-                            .advanced(),
+                        OptionSpec::choice(
+                            "bit_depth",
+                            "Bit depth",
+                            &["auto", "16", "24"],
+                            "auto",
+                            "auto keeps the source depth (16 or 24 bit)",
+                        )
+                        .advanced(),
                     ])
                     .validate(Validation::AudioDecode)
                     .fixture(from)
@@ -73,9 +81,16 @@ pub fn open(path: &Path, ext_hint: Option<&str>) -> Result<Decoded> {
         });
     }
     let format = symphonia::default::get_probe()
-        .probe(&hint, mss, FormatOptions::default(), MetadataOptions::default())
+        .probe(
+            &hint,
+            mss,
+            FormatOptions::default(),
+            MetadataOptions::default(),
+        )
         .map_err(|e| UfcError::invalid(format!("could not read audio container: {e}")))?;
-    let track = format.default_track(TrackType::Audio).ok_or_else(|| UfcError::invalid("no audio track"))?;
+    let track = format
+        .default_track(TrackType::Audio)
+        .ok_or_else(|| UfcError::invalid("no audio track"))?;
     let params = track
         .codec_params
         .as_ref()
@@ -84,7 +99,11 @@ pub fn open(path: &Path, ext_hint: Option<&str>) -> Result<Decoded> {
         .clone();
     let decoder = symphonia::default::get_codecs()
         .make_audio_decoder(&params, &AudioDecoderOptions::default())
-        .map_err(|e| UfcError::unsupported(format!("audio codec not supported by the built-in decoder: {e}")))?;
+        .map_err(|e| {
+            UfcError::unsupported(format!(
+                "audio codec not supported by the built-in decoder: {e}"
+            ))
+        })?;
     let channels = params.channels.as_ref().map(|c| c.count()).unwrap_or(0);
     let rate = params.sample_rate.unwrap_or(0);
     let frames_hint = track.num_frames;
@@ -117,7 +136,9 @@ impl Decoded {
                     self.done = true;
                     return Ok(&[]);
                 }
-                Err(symphonia::core::errors::Error::IoError(e)) if e.kind() == std::io::ErrorKind::UnexpectedEof => {
+                Err(symphonia::core::errors::Error::IoError(e))
+                    if e.kind() == std::io::ErrorKind::UnexpectedEof =>
+                {
                     self.done = true;
                     return Ok(&[]);
                 }
@@ -136,7 +157,9 @@ impl Decoded {
                         self.rate = spec.rate();
                     }
                     if spec.channels().count() != self.channels {
-                        return Err(UfcError::unsupported("channel layout changes mid-stream are not supported"));
+                        return Err(UfcError::unsupported(
+                            "channel layout changes mid-stream are not supported",
+                        ));
                     }
                     self.scratch.resize(buf.samples_interleaved(), 0);
                     buf.copy_to_slice_interleaved(&mut self.scratch);
@@ -166,7 +189,11 @@ impl Decoded {
             }
             let take = (want - out.len()).min(self.pending.len() - self.pos);
             let shift = 32 - bits;
-            out.extend(self.pending[self.pos..self.pos + take].iter().map(|s| s >> shift));
+            out.extend(
+                self.pending[self.pos..self.pos + take]
+                    .iter()
+                    .map(|s| s >> shift),
+            );
             self.pos += take;
         }
         Ok(out.len() / self.channels.max(1))
@@ -205,7 +232,11 @@ fn convert(ctx: &Ctx) -> Result<()> {
 }
 
 fn report(ctx: &Ctx, done: u64, total: Option<u64>) {
-    (ctx.progress)(total.filter(|t| *t > 0).map(|t| (done as f64 / t as f64).min(1.0) as f32));
+    (ctx.progress)(
+        total
+            .filter(|t| *t > 0)
+            .map(|t| (done as f64 / t as f64).min(1.0) as f32),
+    );
 }
 
 /// Write interleaved samples as WAV, streaming.
@@ -217,8 +248,14 @@ pub fn write_wav_stream(
     mut next: impl FnMut(&mut Vec<i32>) -> Result<usize>,
     cancel: &crate::jobs::CancelToken,
 ) -> Result<()> {
-    let spec = hound::WavSpec { channels, sample_rate: rate, bits_per_sample: bits, sample_format: hound::SampleFormat::Int };
-    let mut w = hound::WavWriter::create(out, spec).map_err(|e| UfcError::internal(format!("WAV writer: {e}")))?;
+    let spec = hound::WavSpec {
+        channels,
+        sample_rate: rate,
+        bits_per_sample: bits,
+        sample_format: hound::SampleFormat::Int,
+    };
+    let mut w = hound::WavWriter::create(out, spec)
+        .map_err(|e| UfcError::internal(format!("WAV writer: {e}")))?;
     let mut buf = Vec::new();
     loop {
         if cancel.is_cancelled() {
@@ -229,10 +266,12 @@ pub fn write_wav_stream(
             break;
         }
         for &s in &buf {
-            w.write_sample(s).map_err(|e| UfcError::internal(format!("WAV write: {e}")))?;
+            w.write_sample(s)
+                .map_err(|e| UfcError::internal(format!("WAV write: {e}")))?;
         }
     }
-    w.finalize().map_err(|e| UfcError::internal(format!("WAV finalize: {e}")))
+    w.finalize()
+        .map_err(|e| UfcError::internal(format!("WAV finalize: {e}")))
 }
 
 fn write_wav(ctx: &Ctx, dec: &mut Decoded, bits: u32) -> Result<()> {
@@ -272,7 +311,8 @@ pub fn write_flac_stream(
     let block = config.block_size;
     let mut info = StreamInfo::new(rate as usize, channels, bits as usize)
         .map_err(|e| UfcError::unsupported(format!("FLAC cannot store this audio: {e:?}")))?;
-    info.set_block_sizes(block, block).map_err(|e| UfcError::internal(format!("{e:?}")))?;
+    info.set_block_sizes(block, block)
+        .map_err(|e| UfcError::internal(format!("{e:?}")))?;
     let mut fb = (
         FrameBuf::with_size(channels, block).map_err(|e| UfcError::internal(format!("{e:?}")))?,
         Context::new(bits as usize, channels),
@@ -295,11 +335,14 @@ pub fn write_flac_stream(
         if n < block {
             fb.0.resize(n);
         }
-        fb.fill_interleaved(&samples).map_err(|e| UfcError::internal(format!("{e:?}")))?;
+        fb.fill_interleaved(&samples)
+            .map_err(|e| UfcError::internal(format!("{e:?}")))?;
         let frame = flacenc::encode_fixed_size_frame(&config, &fb.0, frame_no, &info)
             .map_err(|e| UfcError::internal(format!("FLAC encode: {e:?}")))?;
         let mut sink = flacenc::bitsink::ByteSink::new();
-        frame.write(&mut sink).map_err(|e| UfcError::internal(format!("FLAC write: {e:?}")))?;
+        frame
+            .write(&mut sink)
+            .map_err(|e| UfcError::internal(format!("FLAC write: {e:?}")))?;
         let bytes = sink.as_slice();
         min_frame = min_frame.min(bytes.len() as u32);
         max_frame = max_frame.max(bytes.len() as u32);
@@ -314,8 +357,11 @@ pub fn write_flac_stream(
     if frame_no > 0 {
         let _ = info.set_frame_sizes(min_frame as usize, max_frame as usize);
     }
-    let mut file = w.into_inner().map_err(|e| UfcError::io_at(out, e.into_error()))?;
-    file.seek(SeekFrom::Start(0)).map_err(|e| UfcError::io_at(out, e))?;
+    let mut file = w
+        .into_inner()
+        .map_err(|e| UfcError::io_at(out, e.into_error()))?;
+    file.seek(SeekFrom::Start(0))
+        .map_err(|e| UfcError::io_at(out, e))?;
     let again = write_flac_header(&mut file, &info)?;
     debug_assert_eq!(again, header_len);
     file.flush().map_err(|e| UfcError::io_at(out, e))?;
@@ -325,7 +371,8 @@ pub fn write_flac_stream(
 fn write_flac_header(w: &mut impl Write, info: &flacenc::component::StreamInfo) -> Result<usize> {
     use flacenc::component::BitRepr;
     let mut sink = flacenc::bitsink::ByteSink::new();
-    info.write(&mut sink).map_err(|e| UfcError::internal(format!("{e:?}")))?;
+    info.write(&mut sink)
+        .map_err(|e| UfcError::internal(format!("{e:?}")))?;
     let body = sink.as_slice();
     let mut hdr = Vec::with_capacity(8 + body.len());
     hdr.extend_from_slice(b"fLaC");
@@ -334,7 +381,8 @@ fn write_flac_header(w: &mut impl Write, info: &flacenc::component::StreamInfo) 
     let len = body.len() as u32;
     hdr.extend_from_slice(&len.to_be_bytes()[1..]);
     hdr.extend_from_slice(body);
-    w.write_all(&hdr).map_err(|e| UfcError::internal(e.to_string()))?;
+    w.write_all(&hdr)
+        .map_err(|e| UfcError::internal(e.to_string()))?;
     Ok(hdr.len())
 }
 
@@ -359,11 +407,16 @@ fn write_flac(ctx: &Ctx, dec: &mut Decoded, bits: u32) -> Result<()> {
 
 /// Validation: the file must decode to at least one sample.
 pub fn validate_decodes(path: &Path) -> Result<()> {
-    let ext = path.extension().map(|e| e.to_string_lossy().to_ascii_lowercase());
+    let ext = path
+        .extension()
+        .map(|e| e.to_string_lossy().to_ascii_lowercase());
     let mut dec = open(path, ext.as_deref()).map_err(|e| UfcError::validation(e.message))?;
     let mut total = 0usize;
     for _ in 0..64 {
-        let n = dec.next_chunk().map_err(|e| UfcError::validation(e.message))?.len();
+        let n = dec
+            .next_chunk()
+            .map_err(|e| UfcError::validation(e.message))?
+            .len();
         if n == 0 {
             break;
         }

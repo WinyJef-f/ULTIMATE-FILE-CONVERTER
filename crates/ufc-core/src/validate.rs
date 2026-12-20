@@ -8,8 +8,19 @@ use crate::route::Validation;
 use std::io::Read;
 use std::path::Path;
 
-pub fn validate(kind: Validation, format: &str, out: &Path, input: &Path, engines: &Engines, limits: &Limits) -> Result<()> {
-    let fail = |m: String| Err(UfcError::validation(format!("output failed validation as {format}: {m}")));
+pub fn validate(
+    kind: Validation,
+    format: &str,
+    out: &Path,
+    input: &Path,
+    engines: &Engines,
+    limits: &Limits,
+) -> Result<()> {
+    let fail = |m: String| {
+        Err(UfcError::validation(format!(
+            "output failed validation as {format}: {m}"
+        )))
+    };
     match kind {
         Validation::ImageDecode => {
             if format == "svg" {
@@ -18,10 +29,17 @@ pub fn validate(kind: Validation, format: &str, out: &Path, input: &Path, engine
             if format == "avif" {
                 validate_avif_structure(out)?;
                 // Decode with FFmpeg (dav1d/libaom) when present for a full check.
-                return if engines.available(EngineKind::Ffmpeg) { media_probe(out, engines) } else { Ok(()) };
+                return if engines.available(EngineKind::Ffmpeg) {
+                    media_probe(out, engines)
+                } else {
+                    Ok(())
+                };
             }
             let mut reader = image::ImageReader::open(out).map_err(|e| UfcError::io_at(out, e))?;
-            reader.set_format(image::ImageFormat::from_path(out).map_err(|e| UfcError::validation(e.to_string()))?);
+            reader.set_format(
+                image::ImageFormat::from_path(out)
+                    .map_err(|e| UfcError::validation(e.to_string()))?,
+            );
             let mut l = image::Limits::default();
             l.max_alloc = Some(limits.max_alloc_bytes);
             reader.limits(l);
@@ -33,7 +51,11 @@ pub fn validate(kind: Validation, format: &str, out: &Path, input: &Path, engine
         }
         Validation::AudioDecode => crate::convert::audio::validate_decodes(out).or_else(|e| {
             // Symphonia lacks Opus/encoders' containers; fall back to the media prober.
-            if engines.available(EngineKind::Ffmpeg) { media_probe(out, engines) } else { Err(e) }
+            if engines.available(EngineKind::Ffmpeg) {
+                media_probe(out, engines)
+            } else {
+                Err(e)
+            }
         }),
         Validation::MediaProbe => media_probe(out, engines),
         Validation::PdfParse => crate::convert::pdf::validate_pdf(out),
@@ -53,37 +75,63 @@ pub fn validate(kind: Validation, format: &str, out: &Path, input: &Path, engine
             let d = crate::detect::detect_path(out).map_err(|e| UfcError::io_at(out, e))?;
             match d.format {
                 Some(f) if f.id == format => Ok(()),
-                other => fail(format!("content detected as {}", other.map(|f| f.id).unwrap_or("unknown"))),
+                other => fail(format!(
+                    "content detected as {}",
+                    other.map(|f| f.id).unwrap_or("unknown")
+                )),
             }
         }
-        Validation::RoundTrip => crate::convert::experimental::validate_roundtrip(format, out, input),
+        Validation::RoundTrip => {
+            crate::convert::experimental::validate_roundtrip(format, out, input)
+        }
     }
 }
 
 fn validate_text_parse(format: &str, out: &Path) -> Result<()> {
-    let s = std::fs::read_to_string(out).map_err(|_| UfcError::validation("output is not UTF-8"))?;
+    let s =
+        std::fs::read_to_string(out).map_err(|_| UfcError::validation("output is not UTF-8"))?;
     let r: std::result::Result<(), String> = match format {
-        "json" => serde_json::from_str::<serde_json::Value>(&s).map(|_| ()).map_err(|e| e.to_string()),
+        "json" => serde_json::from_str::<serde_json::Value>(&s)
+            .map(|_| ())
+            .map_err(|e| e.to_string()),
         "jsonl" => s
             .lines()
             .filter(|l| !l.trim().is_empty())
             .try_for_each(|l| serde_json::from_str::<serde_json::Value>(l).map(|_| ()))
             .map_err(|e| e.to_string()),
-        "yaml" => serde_yaml_ng::from_str::<serde_yaml_ng::Value>(&s).map(|_| ()).map_err(|e| e.to_string()),
-        "toml" => s.parse::<toml::Table>().map(|_| ()).map_err(|e| e.to_string()),
+        "yaml" => serde_yaml_ng::from_str::<serde_yaml_ng::Value>(&s)
+            .map(|_| ())
+            .map_err(|e| e.to_string()),
+        "toml" => s
+            .parse::<toml::Table>()
+            .map(|_| ())
+            .map_err(|e| e.to_string()),
         "xml" | "svg" | "html" => {
             if format == "html" {
                 Ok(())
             } else {
-                roxmltree::Document::parse_with_options(&s, roxmltree::ParsingOptions { allow_dtd: format == "svg", nodes_limit: 50_000_000, ..Default::default() })
-                    .map(|_| ())
-                    .map_err(|e| e.to_string())
+                roxmltree::Document::parse_with_options(
+                    &s,
+                    roxmltree::ParsingOptions {
+                        allow_dtd: format == "svg",
+                        nodes_limit: 50_000_000,
+                        ..Default::default()
+                    },
+                )
+                .map(|_| ())
+                .map_err(|e| e.to_string())
             }
         }
         "csv" | "tsv" => {
             let delim = if format == "tsv" { b'\t' } else { b',' };
-            let mut rdr = csv::ReaderBuilder::new().delimiter(delim).has_headers(false).flexible(true).from_reader(s.as_bytes());
-            rdr.records().try_for_each(|r| r.map(|_| ())).map_err(|e| e.to_string())
+            let mut rdr = csv::ReaderBuilder::new()
+                .delimiter(delim)
+                .has_headers(false)
+                .flexible(true)
+                .from_reader(s.as_bytes());
+            rdr.records()
+                .try_for_each(|r| r.map(|_| ()))
+                .map_err(|e| e.to_string())
         }
         _ => Ok(()),
     };
@@ -92,7 +140,8 @@ fn validate_text_parse(format: &str, out: &Path) -> Result<()> {
 
 fn validate_zip_container(format: &str, out: &Path) -> Result<()> {
     let f = std::fs::File::open(out).map_err(|e| UfcError::io_at(out, e))?;
-    let mut z = zip::ZipArchive::new(f).map_err(|e| UfcError::validation(format!("{format} is not a valid ZIP container: {e}")))?;
+    let mut z = zip::ZipArchive::new(f)
+        .map_err(|e| UfcError::validation(format!("{format} is not a valid ZIP container: {e}")))?;
     let required: &[&str] = match format {
         "docx" => &["[Content_Types].xml", "word/document.xml"],
         "xlsx" => &["[Content_Types].xml", "xl/workbook.xml"],
@@ -102,9 +151,14 @@ fn validate_zip_container(format: &str, out: &Path) -> Result<()> {
         _ => &[],
     };
     for r in required {
-        let mut e = z.by_name(r).map_err(|_| UfcError::validation(format!("{format} output lacks {r}")))?;
+        let mut e = z
+            .by_name(r)
+            .map_err(|_| UfcError::validation(format!("{format} output lacks {r}")))?;
         let mut sink = Vec::new();
-        (&mut e).take(1 << 20).read_to_end(&mut sink).map_err(|e| UfcError::validation(e.to_string()))?;
+        (&mut e)
+            .take(1 << 20)
+            .read_to_end(&mut sink)
+            .map_err(|e| UfcError::validation(e.to_string()))?;
     }
     Ok(())
 }
@@ -112,7 +166,9 @@ fn validate_zip_container(format: &str, out: &Path) -> Result<()> {
 /// Decode the first seconds of every stream with FFmpeg; any decode error fails.
 pub fn media_probe(out: &Path, engines: &Engines) -> Result<()> {
     let Some(ff) = engines.path(EngineKind::Ffmpeg) else {
-        return Err(UfcError::dependency("FFmpeg is required to validate this output"));
+        return Err(UfcError::dependency(
+            "FFmpeg is required to validate this output",
+        ));
     };
     let args: Vec<std::ffi::OsString> = vec![
         "-hide_banner".into(),
@@ -141,7 +197,11 @@ pub fn media_probe(out: &Path, engines: &Engines) -> Result<()> {
 /// codec configuration and a non-zero `ispe` image size.
 fn validate_avif_structure(out: &Path) -> Result<()> {
     let b = std::fs::read(out).map_err(|e| UfcError::io_at(out, e))?;
-    let bad = |m: &str| Err(UfcError::validation(format!("output failed validation as avif: {m}")));
+    let bad = |m: &str| {
+        Err(UfcError::validation(format!(
+            "output failed validation as avif: {m}"
+        )))
+    };
     if b.len() < 32 || &b[4..8] != b"ftyp" || !(&b[8..12] == b"avif" || &b[8..12] == b"avis") {
         return bad("missing AVIF ftyp brand");
     }

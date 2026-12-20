@@ -25,14 +25,20 @@ pub fn register(routes: &mut Vec<Route>) {
     ];
     for (from, to) in pairs {
         let note = match to {
-            "ttf" => " The font must have TrueType (glyf) outlines; CFF fonts convert to OTF instead.",
-            "otf" => " The font must have CFF outlines; TrueType-outline fonts convert to TTF instead.",
+            "ttf" => {
+                " The font must have TrueType (glyf) outlines; CFF fonts convert to OTF instead."
+            }
+            "otf" => {
+                " The font must have CFF outlines; TrueType-outline fonts convert to TTF instead."
+            }
             "woff2" => " Tables are Brotli-compressed without the optional glyf/loca transform.",
             _ => "",
         };
         routes.push(
             RouteBuilder::new(from, to, EngineKind::Builtin, convert)
-                .describe(format!("Repackages the font tables from {from} into {to} unchanged.{note}"))
+                .describe(format!(
+                    "Repackages the font tables from {from} into {to} unchanged.{note}"
+                ))
                 .fidelity(Fidelity::Lossless)
                 .validate(Validation::FontParse)
                 .fixture(match (from, to) {
@@ -62,10 +68,14 @@ const TRUETYPE: u32 = 0x0001_0000;
 const CFF: u32 = 0x4F54_544F; // 'OTTO'
 
 fn be16(b: &[u8], o: usize) -> Result<u16> {
-    b.get(o..o + 2).map(|s| u16::from_be_bytes([s[0], s[1]])).ok_or_else(|| UfcError::invalid("font data is truncated"))
+    b.get(o..o + 2)
+        .map(|s| u16::from_be_bytes([s[0], s[1]]))
+        .ok_or_else(|| UfcError::invalid("font data is truncated"))
 }
 fn be32(b: &[u8], o: usize) -> Result<u32> {
-    b.get(o..o + 4).map(|s| u32::from_be_bytes([s[0], s[1], s[2], s[3]])).ok_or_else(|| UfcError::invalid("font data is truncated"))
+    b.get(o..o + 4)
+        .map(|s| u32::from_be_bytes([s[0], s[1], s[2], s[3]]))
+        .ok_or_else(|| UfcError::invalid("font data is truncated"))
 }
 
 fn checksum(data: &[u8]) -> u32 {
@@ -81,7 +91,9 @@ fn checksum(data: &[u8]) -> u32 {
 fn parse_sfnt(b: &[u8]) -> Result<Sfnt> {
     let flavor = be32(b, 0)?;
     if flavor == u32::from_be_bytes(*b"ttcf") {
-        return Err(UfcError::unsupported("font collections (TTC) are not supported"));
+        return Err(UfcError::unsupported(
+            "font collections (TTC) are not supported",
+        ));
     }
     if flavor != TRUETYPE && flavor != CFF && flavor != u32::from_be_bytes(*b"true") {
         return Err(UfcError::invalid("not an SFNT (TrueType/OpenType) font"));
@@ -93,12 +105,26 @@ fn parse_sfnt(b: &[u8]) -> Result<Sfnt> {
     let mut tables = Vec::with_capacity(n);
     for i in 0..n {
         let r = 12 + i * 16;
-        let tag: [u8; 4] = b.get(r..r + 4).ok_or_else(|| UfcError::invalid("truncated table directory"))?.try_into().unwrap();
+        let tag: [u8; 4] = b
+            .get(r..r + 4)
+            .ok_or_else(|| UfcError::invalid("truncated table directory"))?
+            .try_into()
+            .unwrap();
         let cs = be32(b, r + 4)?;
         let off = be32(b, r + 8)? as usize;
         let len = be32(b, r + 12)? as usize;
-        let data = b.get(off..off.checked_add(len).ok_or_else(|| UfcError::invalid("bad table length"))?).ok_or_else(|| UfcError::invalid("table extends past end of file"))?;
-        tables.push(Table { tag, checksum: cs, data: data.to_vec() });
+        let data = b
+            .get(
+                off..off
+                    .checked_add(len)
+                    .ok_or_else(|| UfcError::invalid("bad table length"))?,
+            )
+            .ok_or_else(|| UfcError::invalid("table extends past end of file"))?;
+        tables.push(Table {
+            tag,
+            checksum: cs,
+            data: data.to_vec(),
+        });
     }
     tables.sort_by_key(|t| t.tag);
     Ok(Sfnt { flavor, tables })
@@ -138,13 +164,23 @@ fn write_sfnt(s: &Sfnt) -> Vec<u8> {
 
 fn write_woff(s: &Sfnt) -> Result<Vec<u8>> {
     let n = s.tables.len();
-    let total_sfnt = 12 + 16 * n + s.tables.iter().map(|t| t.data.len().div_ceil(4) * 4).sum::<usize>();
+    let total_sfnt = 12
+        + 16 * n
+        + s.tables
+            .iter()
+            .map(|t| t.data.len().div_ceil(4) * 4)
+            .sum::<usize>();
     let mut blobs = Vec::with_capacity(n);
     for t in &s.tables {
         let mut z = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::best());
-        z.write_all(&t.data).map_err(|e| UfcError::internal(e.to_string()))?;
+        z.write_all(&t.data)
+            .map_err(|e| UfcError::internal(e.to_string()))?;
         let c = z.finish().map_err(|e| UfcError::internal(e.to_string()))?;
-        blobs.push(if c.len() < t.data.len() { c } else { t.data.clone() });
+        blobs.push(if c.len() < t.data.len() {
+            c
+        } else {
+            t.data.clone()
+        });
     }
     let mut offset = 44 + 20 * n;
     let mut dir = Vec::new();
@@ -188,7 +224,11 @@ fn read_woff(b: &[u8]) -> Result<Sfnt> {
     let mut tables = Vec::with_capacity(n);
     for i in 0..n {
         let r = 44 + i * 20;
-        let tag: [u8; 4] = b.get(r..r + 4).ok_or_else(|| UfcError::invalid("truncated WOFF directory"))?.try_into().unwrap();
+        let tag: [u8; 4] = b
+            .get(r..r + 4)
+            .ok_or_else(|| UfcError::invalid("truncated WOFF directory"))?
+            .try_into()
+            .unwrap();
         let off = be32(b, r + 4)? as usize;
         let clen = be32(b, r + 8)? as usize;
         let olen = be32(b, r + 12)? as usize;
@@ -196,7 +236,9 @@ fn read_woff(b: &[u8]) -> Result<Sfnt> {
         if olen > 256 * 1024 * 1024 {
             return Err(UfcError::resource("WOFF table larger than 256 MiB"));
         }
-        let comp = b.get(off..off + clen).ok_or_else(|| UfcError::invalid("WOFF table extends past end of file"))?;
+        let comp = b
+            .get(off..off + clen)
+            .ok_or_else(|| UfcError::invalid("WOFF table extends past end of file"))?;
         let data = if clen < olen {
             let mut d = Vec::with_capacity(olen);
             flate2::read::ZlibDecoder::new(comp)
@@ -210,9 +252,15 @@ fn read_woff(b: &[u8]) -> Result<Sfnt> {
         } else if clen == olen {
             comp.to_vec()
         } else {
-            return Err(UfcError::invalid("WOFF compressed length exceeds original length"));
+            return Err(UfcError::invalid(
+                "WOFF compressed length exceeds original length",
+            ));
         };
-        tables.push(Table { tag, checksum: cs, data });
+        tables.push(Table {
+            tag,
+            checksum: cs,
+            data,
+        });
     }
     tables.sort_by_key(|t| t.tag);
     Ok(Sfnt { flavor, tables })
@@ -221,11 +269,13 @@ fn read_woff(b: &[u8]) -> Result<Sfnt> {
 // ------------------------------------------------------------------ WOFF 2.0
 
 const KNOWN_TAGS: [&[u8; 4]; 63] = [
-    b"cmap", b"head", b"hhea", b"hmtx", b"maxp", b"name", b"OS/2", b"post", b"cvt ", b"fpgm", b"glyf", b"loca", b"prep", b"CFF ",
-    b"VORG", b"EBDT", b"EBLC", b"gasp", b"hdmx", b"kern", b"LTSH", b"PCLT", b"VDMX", b"vhea", b"vmtx", b"BASE", b"GDEF", b"GPOS",
-    b"GSUB", b"EBSC", b"JSTF", b"MATH", b"CBDT", b"CBLC", b"COLR", b"CPAL", b"SVG ", b"sbix", b"acnt", b"avar", b"bdat", b"bloc",
-    b"bsln", b"cvar", b"fdsc", b"feat", b"fmtx", b"fvar", b"gvar", b"hsty", b"just", b"lcar", b"mort", b"morx", b"opbd", b"prop",
-    b"trak", b"Zapf", b"Silf", b"Glat", b"Gloc", b"Feat", b"Sill",
+    b"cmap", b"head", b"hhea", b"hmtx", b"maxp", b"name", b"OS/2", b"post", b"cvt ", b"fpgm",
+    b"glyf", b"loca", b"prep", b"CFF ", b"VORG", b"EBDT", b"EBLC", b"gasp", b"hdmx", b"kern",
+    b"LTSH", b"PCLT", b"VDMX", b"vhea", b"vmtx", b"BASE", b"GDEF", b"GPOS", b"GSUB", b"EBSC",
+    b"JSTF", b"MATH", b"CBDT", b"CBLC", b"COLR", b"CPAL", b"SVG ", b"sbix", b"acnt", b"avar",
+    b"bdat", b"bloc", b"bsln", b"cvar", b"fdsc", b"feat", b"fmtx", b"fvar", b"gvar", b"hsty",
+    b"just", b"lcar", b"mort", b"morx", b"opbd", b"prop", b"trak", b"Zapf", b"Silf", b"Glat",
+    b"Gloc", b"Feat", b"Sill",
 ];
 
 fn base128(mut v: u32, out: &mut Vec<u8>) {
@@ -245,7 +295,11 @@ fn write_woff2(s: &Sfnt) -> Result<Vec<u8>> {
     for t in &s.tables {
         let idx = KNOWN_TAGS.iter().position(|k| **k == t.tag);
         // Null transform: version 3 for glyf/loca, version 0 for everything else.
-        let version: u8 = if &t.tag == b"glyf" || &t.tag == b"loca" { 3 } else { 0 };
+        let version: u8 = if &t.tag == b"glyf" || &t.tag == b"loca" {
+            3
+        } else {
+            0
+        };
         match idx {
             Some(i) => dir.push((version << 6) | i as u8),
             None => {
@@ -258,10 +312,21 @@ fn write_woff2(s: &Sfnt) -> Result<Vec<u8>> {
     }
     let mut compressed = Vec::new();
     {
-        let params = brotli::enc::BrotliEncoderParams { quality: 11, lgwin: 22, mode: brotli::enc::backward_references::BrotliEncoderMode::BROTLI_MODE_FONT, ..Default::default() };
-        brotli::BrotliCompress(&mut stream.as_slice(), &mut compressed, &params).map_err(|e| UfcError::internal(format!("brotli: {e}")))?;
+        let params = brotli::enc::BrotliEncoderParams {
+            quality: 11,
+            lgwin: 22,
+            mode: brotli::enc::backward_references::BrotliEncoderMode::BROTLI_MODE_FONT,
+            ..Default::default()
+        };
+        brotli::BrotliCompress(&mut stream.as_slice(), &mut compressed, &params)
+            .map_err(|e| UfcError::internal(format!("brotli: {e}")))?;
     }
-    let total_sfnt = 12 + 16 * s.tables.len() + s.tables.iter().map(|t| t.data.len().div_ceil(4) * 4).sum::<usize>();
+    let total_sfnt = 12
+        + 16 * s.tables.len()
+        + s.tables
+            .iter()
+            .map(|t| t.data.len().div_ceil(4) * 4)
+            .sum::<usize>();
     let header_len = 48;
     let length = (header_len + dir.len() + compressed.len()).div_ceil(4) * 4;
     let mut out = Vec::with_capacity(length);
@@ -293,14 +358,22 @@ fn read_woff2(b: &[u8]) -> Result<Sfnt> {
     let comp_len = be32(b, 20)? as usize;
     let mut pos = 48;
     for _ in 0..n {
-        let flags = *b.get(pos).ok_or_else(|| UfcError::invalid("truncated WOFF2 directory"))?;
+        let flags = *b
+            .get(pos)
+            .ok_or_else(|| UfcError::invalid("truncated WOFF2 directory"))?;
         pos += 1 + if flags & 63 == 63 { 4 } else { 0 };
         let tag_idx = flags & 63;
         let version = flags >> 6;
-        let transformed = if tag_idx == 10 || tag_idx == 11 { version != 3 } else { version != 0 };
+        let transformed = if tag_idx == 10 || tag_idx == 11 {
+            version != 3
+        } else {
+            version != 0
+        };
         for _ in 0..(1 + transformed as usize) {
             loop {
-                let byte = *b.get(pos).ok_or_else(|| UfcError::invalid("truncated WOFF2 directory"))?;
+                let byte = *b
+                    .get(pos)
+                    .ok_or_else(|| UfcError::invalid("truncated WOFF2 directory"))?;
                 pos += 1;
                 if byte & 0x80 == 0 {
                     break;
@@ -310,12 +383,19 @@ fn read_woff2(b: &[u8]) -> Result<Sfnt> {
     }
     let flavor = be32(b, 4)?;
     if flavor == u32::from_be_bytes(*b"ttcf") {
-        return Err(UfcError::unsupported("WOFF2 font collections are not supported"));
+        return Err(UfcError::unsupported(
+            "WOFF2 font collections are not supported",
+        ));
     }
-    let comp = b.get(pos..pos + comp_len).ok_or_else(|| UfcError::invalid("WOFF2 data is truncated"))?;
+    let comp = b
+        .get(pos..pos + comp_len)
+        .ok_or_else(|| UfcError::invalid("WOFF2 data is truncated"))?;
     let mut sink = std::io::sink();
-    let expanded = std::io::copy(&mut brotli::Decompressor::new(comp, 4096).take(MAX_WOFF2_DECODED + 1), &mut sink)
-        .map_err(|e| UfcError::invalid(format!("corrupt WOFF2 data: {e}")))?;
+    let expanded = std::io::copy(
+        &mut brotli::Decompressor::new(comp, 4096).take(MAX_WOFF2_DECODED + 1),
+        &mut sink,
+    )
+    .map_err(|e| UfcError::invalid(format!("corrupt WOFF2 data: {e}")))?;
     if expanded > MAX_WOFF2_DECODED {
         return Err(UfcError::resource("WOFF2 font expands beyond 256 MiB"));
     }
@@ -323,11 +403,17 @@ fn read_woff2(b: &[u8]) -> Result<Sfnt> {
         .read::<allsorts::woff2::Woff2Font<'_>>()
         .map_err(|e| UfcError::invalid(format!("could not decode WOFF2: {e:?}")))?;
     let flavor = font.flavor();
-    let provider = font.table_provider(0).map_err(|e| UfcError::invalid(format!("could not decode WOFF2 tables: {e:?}")))?;
+    let provider = font
+        .table_provider(0)
+        .map_err(|e| UfcError::invalid(format!("could not decode WOFF2 tables: {e:?}")))?;
     let mut tables: Vec<Table> = provider
         .into_tables()
         .into_iter()
-        .map(|(tag, data)| Table { tag: tag.to_be_bytes(), checksum: checksum(&data), data: data.into_vec() })
+        .map(|(tag, data)| Table {
+            tag: tag.to_be_bytes(),
+            checksum: checksum(&data),
+            data: data.into_vec(),
+        })
         .collect();
     tables.sort_by_key(|t| t.tag);
     Ok(Sfnt { flavor, tables })
@@ -347,8 +433,16 @@ fn convert(ctx: &Ctx) -> Result<()> {
     let mut sfnt = load(ctx.route.from, &data)?;
     let is_cff = sfnt.flavor == CFF;
     match ctx.route.to {
-        "ttf" if is_cff => return Err(UfcError::invalid("this font has CFF (PostScript) outlines; convert it to OTF instead of TTF")),
-        "otf" if !is_cff => return Err(UfcError::invalid("this font has TrueType outlines; convert it to TTF instead of OTF")),
+        "ttf" if is_cff => {
+            return Err(UfcError::invalid(
+                "this font has CFF (PostScript) outlines; convert it to OTF instead of TTF",
+            ));
+        }
+        "otf" if !is_cff => {
+            return Err(UfcError::invalid(
+                "this font has TrueType outlines; convert it to TTF instead of OTF",
+            ));
+        }
         _ => {}
     }
     // Normalise legacy 'true' flavour.
@@ -374,7 +468,8 @@ pub fn validate_font(fmt: &str, path: &Path) -> Result<()> {
     let data = std::fs::read(path).map_err(|e| UfcError::io_at(path, e))?;
     let sfnt = load(fmt, &data).map_err(|e| UfcError::validation(e.message))?;
     let bytes = write_sfnt(&sfnt);
-    let face = ttf_parser::Face::parse(&bytes, 0).map_err(|e| UfcError::validation(format!("font did not parse: {e}")))?;
+    let face = ttf_parser::Face::parse(&bytes, 0)
+        .map_err(|e| UfcError::validation(format!("font did not parse: {e}")))?;
     if face.number_of_glyphs() == 0 {
         return Err(UfcError::validation("font has no glyphs"));
     }

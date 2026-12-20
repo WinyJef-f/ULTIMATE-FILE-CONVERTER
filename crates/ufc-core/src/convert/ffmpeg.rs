@@ -25,29 +25,104 @@ fn audio_options(to: &str) -> Vec<OptionSpec> {
             "aac" | "m4a" => 192,
             _ => 192,
         };
-        o.push(OptionSpec::int("bitrate", "Bitrate (kbit/s)", 32, 512, def, "Target audio bitrate"));
+        o.push(OptionSpec::int(
+            "bitrate",
+            "Bitrate (kbit/s)",
+            32,
+            512,
+            def,
+            "Target audio bitrate",
+        ));
     }
-    o.push(OptionSpec::choice("sample_rate", "Sample rate", &["source", "22050", "44100", "48000", "96000"], "source", "Resample the audio").advanced());
-    o.push(OptionSpec::choice("channels", "Channels", &["source", "1", "2"], "source", "Downmix to mono or stereo").advanced());
-    o.push(OptionSpec::boolean("strip_metadata", "Strip metadata", false, "Remove tags such as title and artist").advanced());
+    o.push(
+        OptionSpec::choice(
+            "sample_rate",
+            "Sample rate",
+            &["source", "22050", "44100", "48000", "96000"],
+            "source",
+            "Resample the audio",
+        )
+        .advanced(),
+    );
+    o.push(
+        OptionSpec::choice(
+            "channels",
+            "Channels",
+            &["source", "1", "2"],
+            "source",
+            "Downmix to mono or stereo",
+        )
+        .advanced(),
+    );
+    o.push(
+        OptionSpec::boolean(
+            "strip_metadata",
+            "Strip metadata",
+            false,
+            "Remove tags such as title and artist",
+        )
+        .advanced(),
+    );
     o
 }
 
 fn video_options() -> Vec<OptionSpec> {
     vec![
-        OptionSpec::int("quality", "Quality (CRF)", 0, 51, 23, "Lower is better quality and larger files (x264/VP9 CRF)"),
+        OptionSpec::int(
+            "quality",
+            "Quality (CRF)",
+            0,
+            51,
+            23,
+            "Lower is better quality and larger files (x264/VP9 CRF)",
+        ),
         OptionSpec::choice(
             "preset",
             "Encoder preset",
-            &["ultrafast", "veryfast", "fast", "medium", "slow", "veryslow"],
+            &[
+                "ultrafast",
+                "veryfast",
+                "fast",
+                "medium",
+                "slow",
+                "veryslow",
+            ],
             "medium",
             "Speed/size trade-off for H.264",
         )
         .advanced(),
-        OptionSpec::int("max_height", "Max height", 0, 4320, 0, "Downscale to at most this height (0 = keep)").advanced(),
-        OptionSpec::int("audio_bitrate", "Audio bitrate (kbit/s)", 32, 512, 160, "Audio bitrate").advanced(),
-        OptionSpec::boolean("remux", "Copy streams (no re-encode)", false, "Fast and lossless when the codecs fit the target container; fails otherwise").advanced(),
-        OptionSpec::boolean("strip_metadata", "Strip metadata", false, "Remove container metadata").advanced(),
+        OptionSpec::int(
+            "max_height",
+            "Max height",
+            0,
+            4320,
+            0,
+            "Downscale to at most this height (0 = keep)",
+        )
+        .advanced(),
+        OptionSpec::int(
+            "audio_bitrate",
+            "Audio bitrate (kbit/s)",
+            32,
+            512,
+            160,
+            "Audio bitrate",
+        )
+        .advanced(),
+        OptionSpec::boolean(
+            "remux",
+            "Copy streams (no re-encode)",
+            false,
+            "Fast and lossless when the codecs fit the target container; fails otherwise",
+        )
+        .advanced(),
+        OptionSpec::boolean(
+            "strip_metadata",
+            "Strip metadata",
+            false,
+            "Remove container metadata",
+        )
+        .advanced(),
     ]
 }
 
@@ -55,19 +130,23 @@ pub fn register(routes: &mut Vec<Route>) {
     // Audio ↔ audio (pairs the built-in engine already covers are left to it).
     for &from in AUDIO {
         for &to in AUDIO {
-            if from == to || (super::audio::DECODE.contains(&from) && super::audio::ENCODE.contains(&to)) {
+            if from == to
+                || (super::audio::DECODE.contains(&from) && super::audio::ENCODE.contains(&to))
+            {
                 continue;
             }
-            let fidelity = if lossless_audio(to) && lossless_audio(from) {
-                Fidelity::Lossless
-            } else if lossless_audio(to) {
+            // Writing a lossless format adds no further loss, whatever the source.
+            let fidelity = if lossless_audio(to) {
                 Fidelity::Lossless
             } else {
                 Fidelity::Lossy
             };
             routes.push(
                 RouteBuilder::new(from, to, EngineKind::Ffmpeg, convert_audio)
-                    .describe(format!("Transcodes {from} audio to {to} with FFmpeg{}.", codec_note(to)))
+                    .describe(format!(
+                        "Transcodes {from} audio to {to} with FFmpeg{}.",
+                        codec_note(to)
+                    ))
                     .fidelity(fidelity)
                     .options(audio_options(to))
                     .validate(Validation::AudioDecode)
@@ -101,7 +180,10 @@ pub fn register(routes: &mut Vec<Route>) {
         for &to in AUDIO {
             routes.push(
                 RouteBuilder::new(from, to, EngineKind::Ffmpeg, convert_audio)
-                    .describe(format!("Extracts the first audio track and encodes it as {to}{}.", codec_note(to)))
+                    .describe(format!(
+                        "Extracts the first audio track and encodes it as {to}{}.",
+                        codec_note(to)
+                    ))
                     .fidelity(Fidelity::Partial)
                     .options(audio_options(to))
                     .validate(Validation::AudioDecode)
@@ -114,9 +196,18 @@ pub fn register(routes: &mut Vec<Route>) {
         for to in ["png", "jpeg"] {
             routes.push(
                 RouteBuilder::new(from, to, EngineKind::Ffmpeg, convert_frame)
-                    .describe(format!("Extracts a single frame as {to} (default: the first frame)."))
+                    .describe(format!(
+                        "Extracts a single frame as {to} (default: the first frame)."
+                    ))
                     .fidelity(Fidelity::Partial)
-                    .options(vec![OptionSpec::float("at", "Time (seconds)", 0.0, 360_000.0, 0.0, "Timestamp of the frame")])
+                    .options(vec![OptionSpec::float(
+                        "at",
+                        "Time (seconds)",
+                        0.0,
+                        360_000.0,
+                        0.0,
+                        "Timestamp of the frame",
+                    )])
                     .validate(Validation::ImageDecode)
                     .fixture(from)
                     .cost(10)
@@ -141,7 +232,10 @@ pub fn register(routes: &mut Vec<Route>) {
         // Animated GIF → video.
         routes.push(
             RouteBuilder::new("gif", from, EngineKind::Ffmpeg, convert_video)
-                .describe(format!("Converts an animated GIF into a {from} video ({}).", video_codec_note(from)))
+                .describe(format!(
+                    "Converts an animated GIF into a {from} video ({}).",
+                    video_codec_note(from)
+                ))
                 .fidelity(Fidelity::Lossy)
                 .options(video_options())
                 .validate(Validation::MediaProbe)
@@ -203,7 +297,12 @@ fn pick(ctx: &Ctx, choices: &[&'static str]) -> Result<&'static str> {
         .iter()
         .copied()
         .find(|c| ctx.engines.has_ffmpeg_encoder(c))
-        .ok_or_else(|| UfcError::dependency(format!("the FFmpeg build lacks the required encoder ({})", choices.join(" or "))))
+        .ok_or_else(|| {
+            UfcError::dependency(format!(
+                "the FFmpeg build lacks the required encoder ({})",
+                choices.join(" or ")
+            ))
+        })
 }
 
 fn audio_codec_args(ctx: &Ctx, to: &str, bitrate_key: &str) -> Result<Vec<String>> {
@@ -212,21 +311,54 @@ fn audio_codec_args(ctx: &Ctx, to: &str, bitrate_key: &str) -> Result<Vec<String
         "wav" => vec!["-c:a".into(), "pcm_s16le".into()],
         "aiff" => vec!["-c:a".into(), "pcm_s16be".into()],
         "flac" => vec!["-c:a".into(), "flac".into()],
-        "mp3" => vec!["-c:a".into(), pick(ctx, &["libmp3lame"])?.into(), "-b:a".into(), br],
-        "aac" | "m4a" => vec!["-c:a".into(), pick(ctx, &["aac", "libfdk_aac"])?.into(), "-b:a".into(), br],
+        "mp3" => vec![
+            "-c:a".into(),
+            pick(ctx, &["libmp3lame"])?.into(),
+            "-b:a".into(),
+            br,
+        ],
+        "aac" | "m4a" => vec![
+            "-c:a".into(),
+            pick(ctx, &["aac", "libfdk_aac"])?.into(),
+            "-b:a".into(),
+            br,
+        ],
         "ogg" => {
             // Vorbis rejects fixed bitrates its encoder cannot reach at low sample
             // rates; use the equivalent VBR quality level, which adapts.
             let kbps = ctx.opt_i64(bitrate_key);
-            let q = [(64, 0), (80, 1), (96, 2), (112, 3), (128, 4), (160, 5), (192, 6), (224, 7), (256, 8), (320, 9)]
-                .iter()
-                .rev()
-                .find(|(b, _)| kbps >= *b)
-                .map_or(0, |(_, q)| *q);
-            vec!["-c:a".into(), pick(ctx, &["libvorbis", "vorbis"])?.into(), "-q:a".into(), q.to_string(), "-strict".into(), "-2".into()]
+            let q = [
+                (64, 0),
+                (80, 1),
+                (96, 2),
+                (112, 3),
+                (128, 4),
+                (160, 5),
+                (192, 6),
+                (224, 7),
+                (256, 8),
+                (320, 9),
+            ]
+            .iter()
+            .rev()
+            .find(|(b, _)| kbps >= *b)
+            .map_or(0, |(_, q)| *q);
+            vec![
+                "-c:a".into(),
+                pick(ctx, &["libvorbis", "vorbis"])?.into(),
+                "-q:a".into(),
+                q.to_string(),
+                "-strict".into(),
+                "-2".into(),
+            ]
         }
         "opus" => {
-            let mut v = vec!["-c:a".into(), pick(ctx, &["libopus", "opus"])?.into(), "-b:a".into(), br];
+            let mut v = vec![
+                "-c:a".into(),
+                pick(ctx, &["libopus", "opus"])?.into(),
+                "-b:a".into(),
+                br,
+            ];
             v.extend(["-strict".into(), "-2".into()]);
             v
         }
@@ -240,8 +372,16 @@ struct FfJob {
 
 impl FfJob {
     fn new(ctx: &Ctx) -> Self {
-        let mut args: Vec<OsString> =
-            ["-hide_banner", "-nostdin", "-y", "-protocol_whitelist", "file,pipe"].iter().map(OsString::from).collect();
+        let mut args: Vec<OsString> = [
+            "-hide_banner",
+            "-nostdin",
+            "-y",
+            "-protocol_whitelist",
+            "file,pipe",
+        ]
+        .iter()
+        .map(OsString::from)
+        .collect();
         args.push("-i".into());
         args.push(ctx.input.as_os_str().into());
         Self { args }
@@ -274,7 +414,10 @@ pub fn run_ffmpeg(ctx: &Ctx, args: &[OsString]) -> Result<()> {
         ctx.work_dir,
         ctx.cancel,
         |line| {
-            if let Some(us) = line.strip_prefix("out_time_us=").or_else(|| line.strip_prefix("out_time_ms=")) {
+            if let Some(us) = line
+                .strip_prefix("out_time_us=")
+                .or_else(|| line.strip_prefix("out_time_ms="))
+            {
                 if let (Ok(us), Some(total)) = (us.trim().parse::<f64>(), *duration.lock().unwrap())
                     && total > 0.0
                 {
@@ -338,7 +481,12 @@ fn video_codec_args(ctx: &Ctx, to: &str) -> Result<Vec<String>> {
             let enc = pick(ctx, &["libx264", "libopenh264", "mpeg4"])?;
             v.extend(["-c:v".into(), enc.into()]);
             if enc == "libx264" {
-                v.extend(["-crf".into(), crf, "-preset".into(), ctx.opt("preset").into()]);
+                v.extend([
+                    "-crf".into(),
+                    crf,
+                    "-preset".into(),
+                    ctx.opt("preset").into(),
+                ]);
             } else {
                 v.extend(["-q:v".into(), "4".into()]);
             }
@@ -346,20 +494,63 @@ fn video_codec_args(ctx: &Ctx, to: &str) -> Result<Vec<String>> {
             if to == "mp4" || to == "mov" {
                 v.extend(["-movflags".into(), "+faststart".into()]);
             }
-            v.extend(["-c:a".into(), pick(ctx, &["aac"])?.into(), "-b:a".into(), abr]);
+            v.extend([
+                "-c:a".into(),
+                pick(ctx, &["aac"])?.into(),
+                "-b:a".into(),
+                abr,
+            ]);
         }
         "webm" => {
             let enc = pick(ctx, &["libvpx-vp9", "libvpx"])?;
-            v.extend(["-c:v".into(), enc.into(), "-crf".into(), (ctx.opt_i64("quality") + 8).clamp(4, 63).to_string(), "-b:v".into(), "0".into()]);
-            v.extend(["-row-mt".into(), "1".into(), "-deadline".into(), "good".into(), "-cpu-used".into(), "4".into()]);
-            v.extend(["-c:a".into(), pick(ctx, &["libopus", "libvorbis"])?.into(), "-b:a".into(), abr]);
+            v.extend([
+                "-c:v".into(),
+                enc.into(),
+                "-crf".into(),
+                (ctx.opt_i64("quality") + 8).clamp(4, 63).to_string(),
+                "-b:v".into(),
+                "0".into(),
+            ]);
+            v.extend([
+                "-row-mt".into(),
+                "1".into(),
+                "-deadline".into(),
+                "good".into(),
+                "-cpu-used".into(),
+                "4".into(),
+            ]);
+            v.extend([
+                "-c:a".into(),
+                pick(ctx, &["libopus", "libvorbis"])?.into(),
+                "-b:a".into(),
+                abr,
+            ]);
         }
         "avi" => {
-            v.extend(["-c:v".into(), "mpeg4".into(), "-q:v".into(), "4".into(), "-tag:v".into(), "xvid".into()]);
-            v.extend(["-c:a".into(), pick(ctx, &["libmp3lame", "mp2"])?.into(), "-b:a".into(), abr]);
+            v.extend([
+                "-c:v".into(),
+                "mpeg4".into(),
+                "-q:v".into(),
+                "4".into(),
+                "-tag:v".into(),
+                "xvid".into(),
+            ]);
+            v.extend([
+                "-c:a".into(),
+                pick(ctx, &["libmp3lame", "mp2"])?.into(),
+                "-b:a".into(),
+                abr,
+            ]);
         }
         "mpeg" => {
-            v.extend(["-c:v".into(), "mpeg2video".into(), "-q:v".into(), "4".into(), "-pix_fmt".into(), "yuv420p".into()]);
+            v.extend([
+                "-c:v".into(),
+                "mpeg2video".into(),
+                "-q:v".into(),
+                "4".into(),
+                "-pix_fmt".into(),
+                "yuv420p".into(),
+            ]);
             v.extend(["-c:a".into(), "mp2".into(), "-b:a".into(), "192k".into()]);
         }
         _ => return Err(UfcError::unsupported(format!("no video codec for {to}"))),
@@ -393,17 +584,36 @@ fn convert_video(ctx: &Ctx) -> Result<()> {
 
 fn convert_frame(ctx: &Ctx) -> Result<()> {
     let at = ctx.opt_f64("at").max(0.0);
-    let ff = ctx.engines.path(EngineKind::Ffmpeg).ok_or_else(|| UfcError::dependency("FFmpeg is not available"))?;
+    let ff = ctx
+        .engines
+        .path(EngineKind::Ffmpeg)
+        .ok_or_else(|| UfcError::dependency("FFmpeg is not available"))?;
     let _ = ff;
-    let mut args: Vec<OsString> =
-        ["-hide_banner", "-nostdin", "-y", "-protocol_whitelist", "file,pipe"].iter().map(OsString::from).collect();
+    let mut args: Vec<OsString> = [
+        "-hide_banner",
+        "-nostdin",
+        "-y",
+        "-protocol_whitelist",
+        "file,pipe",
+    ]
+    .iter()
+    .map(OsString::from)
+    .collect();
     if at > 0.0 {
         args.extend(["-ss".into(), format!("{at}").into()]);
     }
     args.extend(["-i".into(), ctx.input.as_os_str().into()]);
-    args.extend(["-map", "0:v:0", "-frames:v", "1", "-update", "1"].iter().map(OsString::from));
+    args.extend(
+        ["-map", "0:v:0", "-frames:v", "1", "-update", "1"]
+            .iter()
+            .map(OsString::from),
+    );
     if ctx.route.to == "jpeg" {
-        args.extend(["-q:v", "2", "-c:v", "mjpeg", "-pix_fmt", "yuvj444p"].iter().map(OsString::from));
+        args.extend(
+            ["-q:v", "2", "-c:v", "mjpeg", "-pix_fmt", "yuvj444p"]
+                .iter()
+                .map(OsString::from),
+        );
     } else {
         args.extend(["-c:v", "png"].iter().map(OsString::from));
     }
@@ -411,7 +621,9 @@ fn convert_frame(ctx: &Ctx) -> Result<()> {
     args.push(ctx.output.as_os_str().into());
     run_ffmpeg(ctx, &args)?;
     if std::fs::metadata(ctx.output).map(|m| m.len()).unwrap_or(0) == 0 {
-        return Err(UfcError::invalid(format!("no frame at {at} s (is the timestamp past the end?)")));
+        return Err(UfcError::invalid(format!(
+            "no frame at {at} s (is the timestamp past the end?)"
+        )));
     }
     Ok(())
 }

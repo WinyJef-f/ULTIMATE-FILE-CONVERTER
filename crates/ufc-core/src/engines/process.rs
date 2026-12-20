@@ -13,7 +13,10 @@ const MAX_CAPTURE: usize = 256 * 1024;
 
 fn base_command(program: &Path, args: &[OsString]) -> Command {
     let mut cmd = Command::new(program);
-    cmd.args(args).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
+    cmd.args(args)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
     #[cfg(unix)]
     {
         use std::os::unix::process::CommandExt;
@@ -53,13 +56,21 @@ pub fn kill_tree(child: &mut Child) {
 }
 
 /// Run a short command (version probes) and return stdout. Not cancellable.
-pub fn run_simple(program: &Path, args: &[OsString], timeout: Duration) -> std::result::Result<Vec<u8>, String> {
-    let mut child = base_command(program, args).spawn().map_err(|e| e.to_string())?;
+pub fn run_simple(
+    program: &Path,
+    args: &[OsString],
+    timeout: Duration,
+) -> std::result::Result<Vec<u8>, String> {
+    let mut child = base_command(program, args)
+        .spawn()
+        .map_err(|e| e.to_string())?;
     let mut stdout = child.stdout.take().unwrap();
     let mut stderr = child.stderr.take().unwrap();
     let t_out = std::thread::spawn(move || {
         let mut v = Vec::new();
-        let _ = (&mut stdout).take(MAX_CAPTURE as u64 * 4).read_to_end(&mut v);
+        let _ = (&mut stdout)
+            .take(MAX_CAPTURE as u64 * 4)
+            .read_to_end(&mut v);
         v
     });
     let t_err = std::thread::spawn(move || {
@@ -72,7 +83,11 @@ pub fn run_simple(program: &Path, args: &[OsString], timeout: Duration) -> std::
             Ok(Some(status)) => {
                 let out = t_out.join().unwrap_or_default();
                 let _ = t_err.join();
-                return if status.success() { Ok(out) } else { Err(format!("exited with {status}")) };
+                return if status.success() {
+                    Ok(out)
+                } else {
+                    Err(format!("exited with {status}"))
+                };
             }
             Ok(None) if start.elapsed() > timeout => {
                 kill_tree(&mut child);
@@ -102,11 +117,17 @@ pub fn run_engine(
     let mut cmd = base_command(program, args);
     cmd.current_dir(cwd);
     // Engines must never reach the network or pick up user configuration.
-    cmd.env_remove("http_proxy").env_remove("https_proxy").env_remove("HTTP_PROXY").env_remove("HTTPS_PROXY");
+    cmd.env_remove("http_proxy")
+        .env_remove("https_proxy")
+        .env_remove("HTTP_PROXY")
+        .env_remove("HTTPS_PROXY");
     let mut child = cmd.spawn().map_err(|e| {
         UfcError::dependency(format!(
             "could not start {}: {e}",
-            program.file_name().map(|n| n.to_string_lossy()).unwrap_or_default()
+            program
+                .file_name()
+                .map(|n| n.to_string_lossy())
+                .unwrap_or_default()
         ))
     })?;
     let stdout = child.stdout.take().unwrap();
@@ -169,13 +190,24 @@ pub fn run_engine(
     }
     let stderr_tail = err_thread.join().unwrap_or_default();
     if !status.success() {
-        let last: Vec<&str> = stderr_tail.lines().rev().filter(|l| !l.trim().is_empty()).take(4).collect();
+        let last: Vec<&str> = stderr_tail
+            .lines()
+            .rev()
+            .filter(|l| !l.trim().is_empty())
+            .take(4)
+            .collect();
         let msg: Vec<&str> = last.into_iter().rev().collect();
         return Err(UfcError::invalid(format!(
             "{} failed ({status}): {}",
-            program.file_stem().map(|n| n.to_string_lossy()).unwrap_or_default(),
+            program
+                .file_stem()
+                .map(|n| n.to_string_lossy())
+                .unwrap_or_default(),
             msg.join(" | ")
         )));
     }
-    Ok(ProcessOutput { stdout: captured, stderr_tail })
+    Ok(ProcessOutput {
+        stdout: captured,
+        stderr_tail,
+    })
 }

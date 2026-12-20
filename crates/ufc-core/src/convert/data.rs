@@ -23,15 +23,26 @@ pub fn register(routes: &mut Vec<Route>) {
                 continue;
             }
             let (fid, note) = match (from, to) {
-                ("xml", _) => (Fidelity::Partial, " Comments, processing instructions and the order of mixed text are not kept; see the XML mapping convention in docs/FORMATS.md."),
-                (_, "xml") => (Fidelity::Lossless, " Keys become element names (invalid characters replaced); `@key` becomes an attribute; arrays repeat the element."),
-                (_, "toml") => (Fidelity::Lossless, " The document root must be an object, and null values cannot be stored in TOML (the conversion fails rather than dropping them)."),
+                ("xml", _) => (
+                    Fidelity::Partial,
+                    " Comments, processing instructions and the order of mixed text are not kept; see the XML mapping convention in docs/FORMATS.md.",
+                ),
+                (_, "xml") => (
+                    Fidelity::Lossless,
+                    " Keys become element names (invalid characters replaced); `@key` becomes an attribute; arrays repeat the element.",
+                ),
+                (_, "toml") => (
+                    Fidelity::Lossless,
+                    " The document root must be an object, and null values cannot be stored in TOML (the conversion fails rather than dropping them).",
+                ),
                 ("toml", _) => (Fidelity::Lossless, " TOML dates and times become strings."),
                 _ => (Fidelity::Lossless, ""),
             };
             routes.push(
                 RouteBuilder::new(from, to, EngineKind::Builtin, convert_tree)
-                    .describe(format!("Parses the {from} document and writes the same data as {to}.{note}"))
+                    .describe(format!(
+                        "Parses the {from} document and writes the same data as {to}.{note}"
+                    ))
                     .fidelity(fid)
                     .options(output_opts(to))
                     .validate(Validation::DataParse)
@@ -108,7 +119,12 @@ pub fn register(routes: &mut Vec<Route>) {
 
 fn output_opts(to: &str) -> Vec<OptionSpec> {
     match to {
-        "json" => vec![OptionSpec::boolean("pretty", "Pretty-print", true, "Indent the JSON output")],
+        "json" => vec![OptionSpec::boolean(
+            "pretty",
+            "Pretty-print",
+            true,
+            "Indent the JSON output",
+        )],
         _ => vec![],
     }
 }
@@ -123,16 +139,21 @@ pub fn parse_tree(fmt: &str, text: &str) -> Result<Value> {
                 if line.trim().is_empty() {
                     continue;
                 }
-                arr.push(serde_json::from_str(line).map_err(|e| bad(format!("line {}: {e}", i + 1)))?);
+                arr.push(
+                    serde_json::from_str(line).map_err(|e| bad(format!("line {}: {e}", i + 1)))?,
+                );
             }
             Ok(Value::Array(arr))
         }
         "yaml" => {
-            let v: serde_yaml_ng::Value = serde_yaml_ng::from_str(text).map_err(|e| bad(e.to_string()))?;
+            let v: serde_yaml_ng::Value =
+                serde_yaml_ng::from_str(text).map_err(|e| bad(e.to_string()))?;
             yaml_to_json(v)
         }
         "toml" => {
-            let t: toml::Table = text.parse().map_err(|e: toml::de::Error| bad(e.to_string()))?;
+            let t: toml::Table = text
+                .parse()
+                .map_err(|e: toml::de::Error| bad(e.to_string()))?;
             Ok(toml_to_json(toml::Value::Table(t)))
         }
         "xml" => xml_to_json(text),
@@ -152,7 +173,11 @@ fn yaml_to_json(v: serde_yaml_ng::Value) -> Result<Value> {
                 Value::from(u)
             } else {
                 let f = n.as_f64().unwrap_or(f64::NAN);
-                serde_json::Number::from_f64(f).map(Value::Number).ok_or_else(|| UfcError::invalid("YAML contains NaN or infinity, which JSON cannot store"))?
+                serde_json::Number::from_f64(f)
+                    .map(Value::Number)
+                    .ok_or_else(|| {
+                        UfcError::invalid("YAML contains NaN or infinity, which JSON cannot store")
+                    })?
             }
         }
         Y::String(s) => Value::String(s),
@@ -179,17 +204,26 @@ fn toml_to_json(v: toml::Value) -> Value {
     match v {
         toml::Value::String(s) => Value::String(s),
         toml::Value::Integer(i) => Value::from(i),
-        toml::Value::Float(f) => serde_json::Number::from_f64(f).map(Value::Number).unwrap_or(Value::Null),
+        toml::Value::Float(f) => serde_json::Number::from_f64(f)
+            .map(Value::Number)
+            .unwrap_or(Value::Null),
         toml::Value::Boolean(b) => Value::Bool(b),
         toml::Value::Datetime(d) => Value::String(d.to_string()),
         toml::Value::Array(a) => Value::Array(a.into_iter().map(toml_to_json).collect()),
-        toml::Value::Table(t) => Value::Object(t.into_iter().map(|(k, v)| (k, toml_to_json(v))).collect()),
+        toml::Value::Table(t) => {
+            Value::Object(t.into_iter().map(|(k, v)| (k, toml_to_json(v))).collect())
+        }
     }
 }
 
 fn json_to_toml(v: &Value, path: &str) -> Result<toml::Value> {
     Ok(match v {
-        Value::Null => return Err(UfcError::invalid(format!("TOML cannot store null (at {})", if path.is_empty() { "root" } else { path }))),
+        Value::Null => {
+            return Err(UfcError::invalid(format!(
+                "TOML cannot store null (at {})",
+                if path.is_empty() { "root" } else { path }
+            )));
+        }
         Value::Bool(b) => toml::Value::Boolean(*b),
         Value::Number(n) => {
             if let Some(i) = n.as_i64() {
@@ -199,7 +233,12 @@ fn json_to_toml(v: &Value, path: &str) -> Result<toml::Value> {
             }
         }
         Value::String(s) => toml::Value::String(s.clone()),
-        Value::Array(a) => toml::Value::Array(a.iter().enumerate().map(|(i, x)| json_to_toml(x, &format!("{path}[{i}]"))).collect::<Result<_>>()?),
+        Value::Array(a) => toml::Value::Array(
+            a.iter()
+                .enumerate()
+                .map(|(i, x)| json_to_toml(x, &format!("{path}[{i}]")))
+                .collect::<Result<_>>()?,
+        ),
         Value::Object(o) => {
             let mut t = toml::Table::new();
             for (k, x) in o {
@@ -213,8 +252,12 @@ fn json_to_toml(v: &Value, path: &str) -> Result<toml::Value> {
 pub fn write_tree(fmt: &str, v: &Value, pretty: bool) -> Result<String> {
     match fmt {
         "json" => {
-            let mut s = if pretty { serde_json::to_string_pretty(v) } else { serde_json::to_string(v) }
-                .map_err(|e| UfcError::internal(e.to_string()))?;
+            let mut s = if pretty {
+                serde_json::to_string_pretty(v)
+            } else {
+                serde_json::to_string(v)
+            }
+            .map_err(|e| UfcError::internal(e.to_string()))?;
             s.push('\n');
             Ok(s)
         }
@@ -225,7 +268,9 @@ pub fn write_tree(fmt: &str, v: &Value, pretty: bool) -> Result<String> {
                 other => vec![other],
             };
             for it in items {
-                s.push_str(&serde_json::to_string(it).map_err(|e| UfcError::internal(e.to_string()))?);
+                s.push_str(
+                    &serde_json::to_string(it).map_err(|e| UfcError::internal(e.to_string()))?,
+                );
                 s.push('\n');
             }
             Ok(s)
@@ -233,10 +278,13 @@ pub fn write_tree(fmt: &str, v: &Value, pretty: bool) -> Result<String> {
         "yaml" => serde_yaml_ng::to_string(v).map_err(|e| UfcError::internal(e.to_string())),
         "toml" => {
             let Value::Object(_) = v else {
-                return Err(UfcError::invalid("TOML documents must have an object (table) at the root; this data's root is not an object"));
+                return Err(UfcError::invalid(
+                    "TOML documents must have an object (table) at the root; this data's root is not an object",
+                ));
             };
             let t = json_to_toml(v, "")?;
-            toml::to_string_pretty(&t).map_err(|e| UfcError::invalid(format!("cannot express as TOML: {e}")))
+            toml::to_string_pretty(&t)
+                .map_err(|e| UfcError::invalid(format!("cannot express as TOML: {e}")))
         }
         "xml" => json_to_xml(v),
         _ => Err(UfcError::unsupported(format!("cannot write {fmt}"))),
@@ -258,9 +306,16 @@ fn delimiter(fmt: &str) -> u8 {
 
 fn convert_delimited(ctx: &Ctx) -> Result<()> {
     let f = std::fs::File::open(ctx.input).map_err(|e| UfcError::io_at(ctx.input, e))?;
-    let mut rdr = csv::ReaderBuilder::new().delimiter(delimiter(ctx.route.from)).has_headers(false).flexible(true).from_reader(f);
+    let mut rdr = csv::ReaderBuilder::new()
+        .delimiter(delimiter(ctx.route.from))
+        .has_headers(false)
+        .flexible(true)
+        .from_reader(f);
     let out = std::fs::File::create(ctx.output).map_err(|e| UfcError::io_at(ctx.output, e))?;
-    let mut w = csv::WriterBuilder::new().delimiter(delimiter(ctx.route.to)).flexible(true).from_writer(out);
+    let mut w = csv::WriterBuilder::new()
+        .delimiter(delimiter(ctx.route.to))
+        .flexible(true)
+        .from_writer(out);
     for (i, rec) in rdr.byte_records().enumerate() {
         if i % 4096 == 0 {
             ctx.check_cancel()?;
@@ -272,7 +327,8 @@ fn convert_delimited(ctx: &Ctx) -> Result<()> {
                 i + 1
             )));
         }
-        w.write_byte_record(&rec).map_err(|e| UfcError::internal(e.to_string()))?;
+        w.write_byte_record(&rec)
+            .map_err(|e| UfcError::internal(e.to_string()))?;
     }
     w.flush().map_err(|e| UfcError::io_at(ctx.output, e))?;
     Ok(())
@@ -286,7 +342,9 @@ fn infer(cell: &str) -> Value {
         && f.is_finite()
         && cell.chars().any(|c| c.is_ascii_digit())
     {
-        return serde_json::Number::from_f64(f).map(Value::Number).unwrap_or_else(|| Value::String(cell.into()));
+        return serde_json::Number::from_f64(f)
+            .map(Value::Number)
+            .unwrap_or_else(|| Value::String(cell.into()));
     }
     match cell {
         "true" => Value::Bool(true),
@@ -298,7 +356,11 @@ fn infer(cell: &str) -> Value {
 
 pub fn read_table(path: &std::path::Path, delim: u8) -> Result<Vec<Vec<String>>> {
     let f = std::fs::File::open(path).map_err(|e| UfcError::io_at(path, e))?;
-    let mut rdr = csv::ReaderBuilder::new().delimiter(delim).has_headers(false).flexible(true).from_reader(f);
+    let mut rdr = csv::ReaderBuilder::new()
+        .delimiter(delim)
+        .has_headers(false)
+        .flexible(true)
+        .from_reader(f);
     let mut rows = Vec::new();
     for (i, rec) in rdr.records().enumerate() {
         let rec = rec.map_err(|e| UfcError::invalid(format!("row {}: {e}", i + 1)))?;
@@ -310,7 +372,9 @@ pub fn read_table(path: &std::path::Path, delim: u8) -> Result<Vec<Vec<String>>>
 fn convert_table_to_records(ctx: &Ctx) -> Result<()> {
     let meta = std::fs::metadata(ctx.input).map_err(|e| UfcError::io_at(ctx.input, e))?;
     if meta.len() > ctx.limits.max_in_memory_input_bytes {
-        return Err(UfcError::resource("table is larger than the in-memory limit"));
+        return Err(UfcError::resource(
+            "table is larger than the in-memory limit",
+        ));
     }
     let rows = read_table(ctx.input, delimiter(ctx.route.from))?;
     let header = ctx.opt_bool("header");
@@ -338,8 +402,18 @@ fn convert_table_to_records(ctx: &Ctx) -> Result<()> {
     for row in it {
         let mut o = Map::new();
         for (i, cell) in row.into_iter().enumerate() {
-            let key = cols.get(i).cloned().unwrap_or_else(|| format!("column{}", i + 1));
-            o.insert(key, if infer_types { infer(&cell) } else { Value::String(cell) });
+            let key = cols
+                .get(i)
+                .cloned()
+                .unwrap_or_else(|| format!("column{}", i + 1));
+            o.insert(
+                key,
+                if infer_types {
+                    infer(&cell)
+                } else {
+                    Value::String(cell)
+                },
+            );
         }
         out.push(Value::Object(o));
     }
@@ -381,7 +455,10 @@ pub fn records_to_rows(v: &Value) -> Result<(Vec<String>, Vec<Vec<String>>)> {
     let mut rows = Vec::new();
     for it in items {
         rows.push(match it {
-            Value::Object(o) => cols.iter().map(|c| o.get(c).map(cell_text).unwrap_or_default()).collect(),
+            Value::Object(o) => cols
+                .iter()
+                .map(|c| o.get(c).map(cell_text).unwrap_or_default())
+                .collect(),
             Value::Array(a) => a.iter().map(cell_text).collect(),
             _ => unreachable!(),
         });
@@ -394,12 +471,17 @@ fn convert_records_to_table(ctx: &Ctx) -> Result<()> {
     let v = parse_tree(ctx.route.from, &text)?;
     let (cols, rows) = records_to_rows(&v)?;
     let out = std::fs::File::create(ctx.output).map_err(|e| UfcError::io_at(ctx.output, e))?;
-    let mut w = csv::WriterBuilder::new().delimiter(delimiter(ctx.route.to)).flexible(true).from_writer(out);
+    let mut w = csv::WriterBuilder::new()
+        .delimiter(delimiter(ctx.route.to))
+        .flexible(true)
+        .from_writer(out);
     if !cols.is_empty() {
-        w.write_record(&cols).map_err(|e| UfcError::internal(e.to_string()))?;
+        w.write_record(&cols)
+            .map_err(|e| UfcError::internal(e.to_string()))?;
     }
     for r in rows {
-        w.write_record(&r).map_err(|e| UfcError::internal(e.to_string()))?;
+        w.write_record(&r)
+            .map_err(|e| UfcError::internal(e.to_string()))?;
     }
     w.flush().map_err(|e| UfcError::io_at(ctx.output, e))?;
     Ok(())
@@ -409,8 +491,15 @@ fn convert_records_to_table(ctx: &Ctx) -> Result<()> {
 
 fn xml_to_json(text: &str) -> Result<Value> {
     // roxmltree never loads external entities; DTDs are rejected outright.
-    let doc = roxmltree::Document::parse_with_options(text, roxmltree::ParsingOptions { allow_dtd: false, nodes_limit: 50_000_000, ..Default::default() })
-        .map_err(|e| UfcError::invalid(format!("invalid XML: {e}")))?;
+    let doc = roxmltree::Document::parse_with_options(
+        text,
+        roxmltree::ParsingOptions {
+            allow_dtd: false,
+            nodes_limit: 50_000_000,
+            ..Default::default()
+        },
+    )
+    .map_err(|e| UfcError::invalid(format!("invalid XML: {e}")))?;
     let root = doc.root_element();
     let mut m = Map::new();
     m.insert(qname(root), element_to_json(root, 0)?);
@@ -419,7 +508,11 @@ fn xml_to_json(text: &str) -> Result<Value> {
 
 fn qname(n: roxmltree::Node) -> String {
     let tag = n.tag_name();
-    match tag.namespace().and_then(|ns| n.lookup_prefix(ns)).filter(|p| !p.is_empty()) {
+    match tag
+        .namespace()
+        .and_then(|ns| n.lookup_prefix(ns))
+        .filter(|p| !p.is_empty())
+    {
         Some(p) => format!("{p}:{}", tag.name()),
         None => tag.name().to_string(),
     }
@@ -431,14 +524,19 @@ fn element_to_json(n: roxmltree::Node, depth: usize) -> Result<Value> {
     }
     let mut obj = Map::new();
     for a in n.attributes() {
-        let key = match a.namespace().and_then(|ns| n.lookup_prefix(ns)).filter(|p| !p.is_empty()) {
+        let key = match a
+            .namespace()
+            .and_then(|ns| n.lookup_prefix(ns))
+            .filter(|p| !p.is_empty())
+        {
             Some(p) => format!("@{p}:{}", a.name()),
             None => format!("@{}", a.name()),
         };
         obj.insert(key, Value::String(a.value().to_string()));
     }
     let mut text = String::new();
-    let mut stack: Vec<(String, Map<String, Value>, String)> = vec![(String::new(), obj, String::new())];
+    let mut stack: Vec<(String, Map<String, Value>, String)> =
+        vec![(String::new(), obj, String::new())];
     for c in n.children() {
         if c.is_element() {
             let v = element_to_json(c, depth + 1)?;
@@ -449,7 +547,11 @@ fn element_to_json(n: roxmltree::Node, depth: usize) -> Result<Value> {
     }
     let (_, obj, _) = stack.pop().unwrap();
     Ok(if obj.is_empty() {
-        if text.is_empty() { Value::Null } else { Value::String(text) }
+        if text.is_empty() {
+            Value::Null
+        } else {
+            Value::String(text)
+        }
     } else {
         let mut obj = obj;
         if !text.is_empty() {
@@ -459,7 +561,12 @@ fn element_to_json(n: roxmltree::Node, depth: usize) -> Result<Value> {
     })
 }
 
-fn attach(stack: &mut [(String, Map<String, Value>, String)], root: &mut Option<(String, Value)>, name: String, val: Value) {
+fn attach(
+    stack: &mut [(String, Map<String, Value>, String)],
+    root: &mut Option<(String, Value)>,
+    name: String,
+    val: Value,
+) {
     match stack.last_mut() {
         Some((_, parent, _)) => match parent.get_mut(&name) {
             Some(Value::Array(a)) if !name.starts_with('@') => a.push(val),
@@ -478,9 +585,20 @@ fn attach(stack: &mut [(String, Map<String, Value>, String)], root: &mut Option<
 fn xml_name(k: &str) -> String {
     let mut s: String = k
         .chars()
-        .map(|c| if c.is_alphanumeric() || matches!(c, '_' | '-' | '.' | ':') { c } else { '_' })
+        .map(|c| {
+            if c.is_alphanumeric() || matches!(c, '_' | '-' | '.' | ':') {
+                c
+            } else {
+                '_'
+            }
+        })
         .collect();
-    if s.is_empty() || !s.chars().next().is_some_and(|c| c.is_alphabetic() || c == '_') {
+    if s.is_empty()
+        || !s
+            .chars()
+            .next()
+            .is_some_and(|c| c.is_alphabetic() || c == '_')
+    {
         s.insert(0, '_');
     }
     s
@@ -525,7 +643,11 @@ fn write_el(out: &mut String, name: &str, v: &Value, depth: usize) {
         Value::Object(o) => {
             out.push_str(&format!("{pad}<{name}"));
             for (k, x) in o.iter().filter(|(k, _)| k.starts_with('@')) {
-                out.push_str(&format!(" {}=\"{}\"", xml_name(&k[1..]), esc(&cell_text(x))));
+                out.push_str(&format!(
+                    " {}=\"{}\"",
+                    xml_name(&k[1..]),
+                    esc(&cell_text(x))
+                ));
             }
             let children: Vec<_> = o.iter().filter(|(k, _)| !k.starts_with('@')).collect();
             if children.is_empty() {
@@ -547,7 +669,10 @@ fn write_el(out: &mut String, name: &str, v: &Value, depth: usize) {
             out.push_str(&format!("{pad}</{name}>\n"));
         }
         Value::Null => out.push_str(&format!("{pad}<{name}/>\n")),
-        other => out.push_str(&format!("{pad}<{name}>{}</{name}>\n", esc(&cell_text(other)))),
+        other => out.push_str(&format!(
+            "{pad}<{name}>{}</{name}>\n",
+            esc(&cell_text(other))
+        )),
     }
 }
 

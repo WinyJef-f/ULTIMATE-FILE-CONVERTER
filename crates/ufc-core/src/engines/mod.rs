@@ -5,6 +5,7 @@
 //! 1. the explicit engine directory (`UFC_ENGINE_DIR` or config `engine_dir`),
 //! 2. the application's bundled `engines/` directory,
 //! 3. the system `PATH`, if `allow_system_engines` is enabled.
+//!
 //! `ufc doctor` reports which source was used. Arguments are always an explicit
 //! argv: no shell is involved anywhere.
 
@@ -25,7 +26,11 @@ pub enum EngineKind {
 }
 
 impl EngineKind {
-    pub const EXTERNAL: [EngineKind; 3] = [EngineKind::Ffmpeg, EngineKind::Pandoc, EngineKind::LibreOffice];
+    pub const EXTERNAL: [EngineKind; 3] = [
+        EngineKind::Ffmpeg,
+        EngineKind::Pandoc,
+        EngineKind::LibreOffice,
+    ];
     pub fn as_str(self) -> &'static str {
         match self {
             EngineKind::Builtin => "builtin",
@@ -97,7 +102,11 @@ impl EngineSearch {
             bundled_dirs.push(dir.join("resources/engines"));
         }
         let env_dir = std::env::var_os("UFC_ENGINE_DIR").map(PathBuf::from);
-        Self { override_dir: env_dir.or(override_dir), bundled_dirs, allow_system }
+        Self {
+            override_dir: env_dir.or(override_dir),
+            bundled_dirs,
+            allow_system,
+        }
     }
 }
 
@@ -134,7 +143,10 @@ impl Engines {
                         st.path = Some(path);
                     }
                     Err(e) => {
-                        st.detail = Some(format!("found at {} but failed to run: {e}", path.display()));
+                        st.detail = Some(format!(
+                            "found at {} but failed to run: {e}",
+                            path.display()
+                        ));
                         st.path = Some(path);
                     }
                 },
@@ -142,7 +154,10 @@ impl Engines {
             }
             statuses.push(st);
         }
-        Self { statuses, ffmpeg_encoders }
+        Self {
+            statuses,
+            ffmpeg_encoders,
+        }
     }
 
     /// Discovered once per process with the standard search and config.
@@ -153,14 +168,21 @@ impl Engines {
 
     /// Engines with only the built-in engine available (for tests and safe mode).
     pub fn builtin_only() -> Self {
-        Self::discover(&EngineSearch { override_dir: None, bundled_dirs: vec![], allow_system: false })
+        Self::discover(&EngineSearch {
+            override_dir: None,
+            bundled_dirs: vec![],
+            allow_system: false,
+        })
     }
 
     pub fn statuses(&self) -> &[EngineStatus] {
         &self.statuses
     }
     pub fn status(&self, kind: EngineKind) -> &EngineStatus {
-        self.statuses.iter().find(|s| s.engine == kind).expect("all engines listed")
+        self.statuses
+            .iter()
+            .find(|s| s.engine == kind)
+            .expect("all engines listed")
     }
     pub fn available(&self, kind: EngineKind) -> bool {
         self.status(kind).available
@@ -175,7 +197,11 @@ impl Engines {
 }
 
 fn exe_name(base: &str) -> String {
-    if cfg!(windows) { format!("{base}.exe") } else { base.to_string() }
+    if cfg!(windows) {
+        format!("{base}.exe")
+    } else {
+        base.to_string()
+    }
 }
 
 fn locate(kind: EngineKind, search: &EngineSearch) -> Option<(PathBuf, EngineSource)> {
@@ -220,8 +246,17 @@ fn locate(kind: EngineKind, search: &EngineSearch) -> Option<(PathBuf, EngineSou
         }
         #[cfg(windows)]
         if kind == EngineKind::LibreOffice {
-            for base in [std::env::var_os("ProgramFiles"), std::env::var_os("ProgramFiles(x86)")].into_iter().flatten() {
-                let p = PathBuf::from(base).join("LibreOffice").join("program").join("soffice.exe");
+            for base in [
+                std::env::var_os("ProgramFiles"),
+                std::env::var_os("ProgramFiles(x86)"),
+            ]
+            .into_iter()
+            .flatten()
+            {
+                let p = PathBuf::from(base)
+                    .join("LibreOffice")
+                    .join("program")
+                    .join("soffice.exe");
                 if p.is_file() {
                     return Some((p, EngineSource::System));
                 }
@@ -237,7 +272,12 @@ fn probe_version(kind: EngineKind, path: &Path) -> Result<String, String> {
         _ => "--version",
     };
     let out = process::run_simple(path, &[arg.into()], std::time::Duration::from_secs(20))?;
-    let first = String::from_utf8_lossy(&out).lines().next().unwrap_or("").trim().to_string();
+    let first = String::from_utf8_lossy(&out)
+        .lines()
+        .next()
+        .unwrap_or("")
+        .trim()
+        .to_string();
     if first.is_empty() {
         return Err("empty version output".into());
     }
@@ -245,7 +285,11 @@ fn probe_version(kind: EngineKind, path: &Path) -> Result<String, String> {
 }
 
 fn list_ffmpeg_encoders(path: &Path) -> Vec<String> {
-    let Ok(out) = process::run_simple(path, &["-hide_banner".into(), "-encoders".into()], std::time::Duration::from_secs(20)) else {
+    let Ok(out) = process::run_simple(
+        path,
+        &["-hide_banner".into(), "-encoders".into()],
+        std::time::Duration::from_secs(20),
+    ) else {
         return vec![];
     };
     String::from_utf8_lossy(&out)
@@ -255,7 +299,9 @@ fn list_ffmpeg_encoders(path: &Path) -> Vec<String> {
             let mut parts = l.split_whitespace();
             let flags = parts.next()?;
             let name = parts.next()?;
-            (flags.len() == 6 && flags.chars().next().is_some_and(|c| "VAS".contains(c)) && name != "=")
+            (flags.len() == 6
+                && flags.chars().next().is_some_and(|c| "VAS".contains(c))
+                && name != "=")
                 .then(|| name.to_string())
         })
         .collect()

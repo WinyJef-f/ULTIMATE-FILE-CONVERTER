@@ -9,7 +9,9 @@ use crate::route::{Fidelity, Route, RouteBuilder, Validation};
 use std::ffi::OsString;
 
 const READ: &[&str] = &["md", "html", "docx", "odt", "rtf", "epub", "latex", "rst"];
-const WRITE: &[&str] = &["md", "html", "docx", "odt", "rtf", "epub", "latex", "rst", "txt"];
+const WRITE: &[&str] = &[
+    "md", "html", "docx", "odt", "rtf", "epub", "latex", "rst", "txt",
+];
 
 fn reader(f: &str) -> &'static str {
     match f {
@@ -50,7 +52,11 @@ pub fn register(routes: &mut Vec<Route>) {
             if from == to || is_builtin_pair(from, to) {
                 continue;
             }
-            let fidelity = if to == "txt" { Fidelity::Partial } else { Fidelity::Lossy };
+            let fidelity = if to == "txt" {
+                Fidelity::Partial
+            } else {
+                Fidelity::Lossy
+            };
             let validation = match to {
                 "docx" | "odt" | "epub" => Validation::ZipContainer,
                 _ => Validation::TextUtf8,
@@ -71,7 +77,10 @@ pub fn register(routes: &mut Vec<Route>) {
 }
 
 fn convert(ctx: &Ctx) -> Result<()> {
-    let pandoc = ctx.engines.path(EngineKind::Pandoc).ok_or_else(|| UfcError::dependency("Pandoc is not available (see `ufc doctor`)"))?;
+    let pandoc = ctx
+        .engines
+        .path(EngineKind::Pandoc)
+        .ok_or_else(|| UfcError::dependency("Pandoc is not available (see `ufc doctor`)"))?;
     let to = ctx.route.to;
     let mut args: Vec<OsString> = vec![
         "--sandbox".into(),
@@ -85,13 +94,21 @@ fn convert(ctx: &Ctx) -> Result<()> {
     if matches!(to, "html" | "latex" | "rtf") {
         args.push("--standalone".into());
         if to == "html" {
-            let title = ctx.input.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| "document".into());
+            let title = ctx
+                .input
+                .file_stem()
+                .map(|s| s.to_string_lossy().into_owned())
+                .unwrap_or_else(|| "document".into());
             args.push("--metadata".into());
             args.push(format!("pagetitle={title}").into());
         }
     }
     if to == "epub" {
-        let title = ctx.input.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| "document".into());
+        let title = ctx
+            .input
+            .file_stem()
+            .map(|s| s.to_string_lossy().into_owned())
+            .unwrap_or_else(|| "document".into());
         args.push("--metadata".into());
         args.push(format!("title={title}").into());
     }

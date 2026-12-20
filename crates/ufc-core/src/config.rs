@@ -155,7 +155,10 @@ impl Config {
         if self.concurrency > 0 {
             self.concurrency as usize
         } else {
-            std::thread::available_parallelism().map(|n| n.get()).unwrap_or(2).min(4)
+            std::thread::available_parallelism()
+                .map(|n| n.get())
+                .unwrap_or(2)
+                .min(4)
         }
     }
 
@@ -190,7 +193,8 @@ impl Config {
     }
 
     pub fn parse(s: &str) -> Result<Self> {
-        let raw: toml::Table = toml::from_str(s).map_err(|e| UfcError::invalid(format!("config is not valid TOML: {e}")))?;
+        let raw: toml::Table = toml::from_str(s)
+            .map_err(|e| UfcError::invalid(format!("config is not valid TOML: {e}")))?;
         let version = raw.get("version").and_then(|v| v.as_integer()).unwrap_or(0);
         if version > CONFIG_VERSION as i64 {
             return Err(UfcError::invalid(format!(
@@ -198,22 +202,28 @@ impl Config {
             )));
         }
         let migrated = migrate(raw)?;
-        let mut cfg: Config = migrated
-            .try_into()
-            .map_err(|e: toml::de::Error| UfcError::invalid(format!("config has invalid values: {e}")))?;
+        let mut cfg: Config = migrated.try_into().map_err(|e: toml::de::Error| {
+            UfcError::invalid(format!("config has invalid values: {e}"))
+        })?;
         cfg.version = CONFIG_VERSION;
         Ok(cfg)
     }
 
     /// Write atomically (temp file + rename) so a crash never leaves a truncated config.
     pub fn save(&self, path: &Path) -> Result<()> {
-        let dir = path.parent().ok_or_else(|| UfcError::internal("config path has no parent"))?;
+        let dir = path
+            .parent()
+            .ok_or_else(|| UfcError::internal("config path has no parent"))?;
         std::fs::create_dir_all(dir).map_err(|e| UfcError::io_at(dir, e))?;
         let text = toml::to_string_pretty(self).map_err(|e| UfcError::internal(e.to_string()))?;
         let mut tmp = tempfile::NamedTempFile::new_in(dir).map_err(|e| UfcError::io_at(dir, e))?;
-        std::io::Write::write_all(&mut tmp, text.as_bytes()).map_err(|e| UfcError::io_at(path, e))?;
-        tmp.as_file().sync_all().map_err(|e| UfcError::io_at(path, e))?;
-        tmp.persist(path).map_err(|e| UfcError::io_at(path, e.error))?;
+        std::io::Write::write_all(&mut tmp, text.as_bytes())
+            .map_err(|e| UfcError::io_at(path, e))?;
+        tmp.as_file()
+            .sync_all()
+            .map_err(|e| UfcError::io_at(path, e))?;
+        tmp.persist(path)
+            .map_err(|e| UfcError::io_at(path, e.error))?;
         Ok(())
     }
 }

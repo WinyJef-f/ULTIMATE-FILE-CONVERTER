@@ -23,12 +23,20 @@ pub fn register(routes: &mut Vec<Route>) {
             if from == to {
                 continue;
             }
-            let fid = if from == "ass" || from == "vtt" { Fidelity::Partial } else { Fidelity::Lossless };
+            let fid = if from == "ass" || from == "vtt" {
+                Fidelity::Partial
+            } else {
+                Fidelity::Lossless
+            };
             routes.push(
                 RouteBuilder::new(from, to, EngineKind::Builtin, convert)
                     .describe(format!(
                         "Converts {from} subtitles to {to}. Cue timing and text are kept{}.",
-                        if fid == Fidelity::Partial { "; styling, positioning and inline formatting tags are dropped" } else { "" }
+                        if fid == Fidelity::Partial {
+                            "; styling, positioning and inline formatting tags are dropped"
+                        } else {
+                            ""
+                        }
                     ))
                     .fidelity(fid)
                     .validate(Validation::SubtitleParse)
@@ -49,7 +57,11 @@ fn parse_ts(s: &str) -> Option<u64> {
     };
     let parts: Vec<&str> = main.split(':').collect();
     let (h, m, sec) = match parts.as_slice() {
-        [h, m, s] => (h.parse::<u64>().ok()?, m.parse::<u64>().ok()?, s.parse::<u64>().ok()?),
+        [h, m, s] => (
+            h.parse::<u64>().ok()?,
+            m.parse::<u64>().ok()?,
+            s.parse::<u64>().ok()?,
+        ),
         [m, s] => (0, m.parse::<u64>().ok()?, s.parse::<u64>().ok()?),
         _ => return None,
     };
@@ -69,7 +81,11 @@ fn fmt_ts(ms: u64, sep: char, hour_digits: usize, frac_digits: usize) -> String 
     let m = (ms / 60_000) % 60;
     let s = (ms / 1000) % 60;
     let f = ms % 1000;
-    let frac = if frac_digits == 2 { format!("{:02}", f / 10) } else { format!("{f:03}") };
+    let frac = if frac_digits == 2 {
+        format!("{:02}", f / 10)
+    } else {
+        format!("{f:03}")
+    };
     format!("{h:0hour_digits$}:{m:02}:{s:02}{sep}{frac}")
 }
 
@@ -96,26 +112,50 @@ pub fn parse(fmt: &str, text: &str) -> Result<Vec<Cue>> {
     match fmt {
         "srt" | "vtt" => {
             for block in text.split("\n\n") {
-                let lines: Vec<&str> = block.lines().filter(|l| !l.trim().is_empty() || false).collect();
-                let Some(ti) = lines.iter().position(|l| l.contains("-->")) else { continue };
+                let lines: Vec<&str> = block
+                    .lines()
+                    .filter(|l| !l.trim().is_empty() || false)
+                    .collect();
+                let Some(ti) = lines.iter().position(|l| l.contains("-->")) else {
+                    continue;
+                };
                 let (a, b) = lines[ti].split_once("-->").unwrap();
-                let b = b.trim().split_whitespace().next().unwrap_or("");
+                let b = b.split_whitespace().next().unwrap_or("");
                 let (Some(start), Some(end)) = (parse_ts(a), parse_ts(b)) else {
                     return Err(UfcError::invalid(format!("bad timing line: {}", lines[ti])));
                 };
-                let body: Vec<String> = lines[ti + 1..].iter().map(|l| if fmt == "vtt" { strip_tags(l) } else { l.to_string() }).collect();
-                cues.push(Cue { start_ms: start, end_ms: end, text: body.join("\n") });
+                let body: Vec<String> = lines[ti + 1..]
+                    .iter()
+                    .map(|l| {
+                        if fmt == "vtt" {
+                            strip_tags(l)
+                        } else {
+                            l.to_string()
+                        }
+                    })
+                    .collect();
+                cues.push(Cue {
+                    start_ms: start,
+                    end_ms: end,
+                    text: body.join("\n"),
+                });
             }
         }
         "sbv" => {
             for block in text.split("\n\n") {
                 let mut lines = block.lines().filter(|l| !l.trim().is_empty());
                 let Some(t) = lines.next() else { continue };
-                let Some((a, b)) = t.split_once(',') else { return Err(UfcError::invalid(format!("bad SBV timing line: {t}"))) };
+                let Some((a, b)) = t.split_once(',') else {
+                    return Err(UfcError::invalid(format!("bad SBV timing line: {t}")));
+                };
                 let (Some(start), Some(end)) = (parse_ts(a), parse_ts(b)) else {
                     return Err(UfcError::invalid(format!("bad SBV timing line: {t}")));
                 };
-                cues.push(Cue { start_ms: start, end_ms: end, text: lines.collect::<Vec<_>>().join("\n") });
+                cues.push(Cue {
+                    start_ms: start,
+                    end_ms: end,
+                    text: lines.collect::<Vec<_>>().join("\n"),
+                });
             }
         }
         "ass" => {
@@ -131,25 +171,55 @@ pub fn parse(fmt: &str, text: &str) -> Result<Vec<Cue>> {
                     continue;
                 }
                 if let Some(f) = l.strip_prefix("Format:") {
-                    fields = f.split(',').map(|s| s.trim().to_ascii_lowercase()).collect();
+                    fields = f
+                        .split(',')
+                        .map(|s| s.trim().to_ascii_lowercase())
+                        .collect();
                 } else if let Some(d) = l.strip_prefix("Dialogue:") {
                     if fields.is_empty() {
-                        fields = "layer,start,end,style,name,marginl,marginr,marginv,effect,text".split(',').map(String::from).collect();
+                        fields = "layer,start,end,style,name,marginl,marginr,marginv,effect,text"
+                            .split(',')
+                            .map(String::from)
+                            .collect();
                     }
                     let parts: Vec<&str> = d.splitn(fields.len(), ',').collect();
-                    let get = |n: &str| fields.iter().position(|f| f == n).and_then(|i| parts.get(i)).map(|s| s.trim());
-                    let (Some(s), Some(e), Some(t)) = (get("start"), get("end"), fields.iter().position(|f| f == "text").and_then(|i| parts.get(i))) else {
+                    let get = |n: &str| {
+                        fields
+                            .iter()
+                            .position(|f| f == n)
+                            .and_then(|i| parts.get(i))
+                            .map(|s| s.trim())
+                    };
+                    let (Some(s), Some(e), Some(t)) = (
+                        get("start"),
+                        get("end"),
+                        fields
+                            .iter()
+                            .position(|f| f == "text")
+                            .and_then(|i| parts.get(i)),
+                    ) else {
                         continue;
                     };
                     let (Some(start), Some(end)) = (parse_ts(s), parse_ts(e)) else {
                         return Err(UfcError::invalid(format!("bad ASS timing: {l}")));
                     };
-                    let body = strip_tags(t).replace("\\N", "\n").replace("\\n", "\n").replace("\\h", " ");
-                    cues.push(Cue { start_ms: start, end_ms: end, text: body });
+                    let body = strip_tags(t)
+                        .replace("\\N", "\n")
+                        .replace("\\n", "\n")
+                        .replace("\\h", " ");
+                    cues.push(Cue {
+                        start_ms: start,
+                        end_ms: end,
+                        text: body,
+                    });
                 }
             }
         }
-        _ => return Err(UfcError::unsupported(format!("{fmt} is not a subtitle format"))),
+        _ => {
+            return Err(UfcError::unsupported(format!(
+                "{fmt} is not a subtitle format"
+            )));
+        }
     }
     if cues.is_empty() {
         return Err(UfcError::invalid("no subtitle cues found"));
@@ -162,19 +232,35 @@ pub fn write(fmt: &str, cues: &[Cue]) -> String {
     match fmt {
         "srt" => {
             for (i, c) in cues.iter().enumerate() {
-                s.push_str(&format!("{}\n{} --> {}\n{}\n\n", i + 1, fmt_ts(c.start_ms, ',', 2, 3), fmt_ts(c.end_ms, ',', 2, 3), c.text));
+                s.push_str(&format!(
+                    "{}\n{} --> {}\n{}\n\n",
+                    i + 1,
+                    fmt_ts(c.start_ms, ',', 2, 3),
+                    fmt_ts(c.end_ms, ',', 2, 3),
+                    c.text
+                ));
             }
         }
         "vtt" => {
             s.push_str("WEBVTT\n\n");
             for c in cues {
                 // "-->" is forbidden inside a WebVTT cue payload.
-                s.push_str(&format!("{} --> {}\n{}\n\n", fmt_ts(c.start_ms, '.', 2, 3), fmt_ts(c.end_ms, '.', 2, 3), c.text.replace("-->", "->")));
+                s.push_str(&format!(
+                    "{} --> {}\n{}\n\n",
+                    fmt_ts(c.start_ms, '.', 2, 3),
+                    fmt_ts(c.end_ms, '.', 2, 3),
+                    c.text.replace("-->", "->")
+                ));
             }
         }
         "sbv" => {
             for c in cues {
-                s.push_str(&format!("{},{}\n{}\n\n", fmt_ts(c.start_ms, '.', 1, 3), fmt_ts(c.end_ms, '.', 1, 3), c.text));
+                s.push_str(&format!(
+                    "{},{}\n{}\n\n",
+                    fmt_ts(c.start_ms, '.', 1, 3),
+                    fmt_ts(c.end_ms, '.', 1, 3),
+                    c.text
+                ));
             }
         }
         "ass" => {
@@ -183,8 +269,17 @@ pub fn write(fmt: &str, cues: &[Cue]) -> String {
             s.push_str("Style: Default,Arial,64,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,3,1,2,60,60,50,1\n\n");
             s.push_str("[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n");
             for c in cues {
-                let text = c.text.replace('{', "(").replace('}', ")").replace('\n', "\\N");
-                s.push_str(&format!("Dialogue: 0,{},{},Default,,0,0,0,,{}\n", fmt_ts(c.start_ms, '.', 1, 2), fmt_ts(c.end_ms, '.', 1, 2), text));
+                let text = c
+                    .text
+                    .replace('{', "(")
+                    .replace('}', ")")
+                    .replace('\n', "\\N");
+                s.push_str(&format!(
+                    "Dialogue: 0,{},{},Default,,0,0,0,,{}\n",
+                    fmt_ts(c.start_ms, '.', 1, 2),
+                    fmt_ts(c.end_ms, '.', 1, 2),
+                    text
+                ));
             }
         }
         _ => {}
@@ -199,8 +294,11 @@ fn convert(ctx: &Ctx) -> Result<()> {
 }
 
 pub fn validate_subtitle(fmt: &str, path: &Path) -> Result<()> {
-    let s = std::fs::read_to_string(path).map_err(|_| UfcError::validation("subtitle output is not UTF-8"))?;
-    parse(fmt, &s).map(|_| ()).map_err(|e| UfcError::validation(format!("subtitle output did not parse: {}", e.message)))
+    let s = std::fs::read_to_string(path)
+        .map_err(|_| UfcError::validation("subtitle output is not UTF-8"))?;
+    parse(fmt, &s)
+        .map(|_| ())
+        .map_err(|e| UfcError::validation(format!("subtitle output did not parse: {}", e.message)))
 }
 
 #[cfg(test)]
@@ -210,8 +308,16 @@ mod tests {
     #[test]
     fn roundtrip_all_formats() {
         let cues = vec![
-            Cue { start_ms: 1_000, end_ms: 2_500, text: "Hello".into() },
-            Cue { start_ms: 3_723_450, end_ms: 3_725_000, text: "Two\nlines".into() },
+            Cue {
+                start_ms: 1_000,
+                end_ms: 2_500,
+                text: "Hello".into(),
+            },
+            Cue {
+                start_ms: 3_723_450,
+                end_ms: 3_725_000,
+                text: "Two\nlines".into(),
+            },
         ];
         for f in FORMATS {
             let back = parse(f, &write(f, &cues)).unwrap();
@@ -224,7 +330,11 @@ mod tests {
 
     #[test]
     fn vtt_tags_stripped() {
-        let c = parse("vtt", "WEBVTT\n\n00:01.000 --> 00:02.000 align:start\n<b>Bold</b> text\n").unwrap();
+        let c = parse(
+            "vtt",
+            "WEBVTT\n\n00:01.000 --> 00:02.000 align:start\n<b>Bold</b> text\n",
+        )
+        .unwrap();
         assert_eq!(c[0].text, "Bold text");
         assert_eq!(c[0].start_ms, 1000);
     }

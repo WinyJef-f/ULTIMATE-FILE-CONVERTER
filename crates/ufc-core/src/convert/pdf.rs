@@ -15,10 +15,21 @@ const RENDER_TO: &[&str] = &["png", "jpeg", "webp", "tiff", "bmp", "avif"];
 pub fn register(routes: &mut Vec<Route>) {
     for &to in RENDER_TO {
         let mut opts = vec![
-            OptionSpec::int("page", "Page", 1, 100_000, 1, "Page number to render (1 = first)"),
+            OptionSpec::int(
+                "page",
+                "Page",
+                1,
+                100_000,
+                1,
+                "Page number to render (1 = first)",
+            ),
             OptionSpec::int("dpi", "Resolution (DPI)", 36, 600, 150, "Render resolution"),
         ];
-        opts.extend(super::image::output_options(to).into_iter().filter(|o| !o.key.starts_with("max_")));
+        opts.extend(
+            super::image::output_options(to)
+                .into_iter()
+                .filter(|o| !o.key.starts_with("max_")),
+        );
         routes.push(
             RouteBuilder::new("pdf", to, EngineKind::Builtin, render_page)
                 .describe(format!(
@@ -41,7 +52,9 @@ pub fn register(routes: &mut Vec<Route>) {
             .cost(8)
             .build(),
     );
-    for &from in &["png", "jpeg", "gif", "webp", "tiff", "bmp", "tga", "qoi", "pnm", "jxl"] {
+    for &from in &[
+        "png", "jpeg", "gif", "webp", "tiff", "bmp", "tga", "qoi", "pnm", "jxl",
+    ] {
         routes.push(
             RouteBuilder::new(from, "pdf", EngineKind::Builtin, image_to_pdf)
                 .describe(if from == "jpeg" {
@@ -99,19 +112,28 @@ fn render_page(ctx: &Ctx) -> Result<()> {
     let pages = pdf.pages();
     let n = ctx.opt_i64("page").max(1) as usize;
     if n > pages.len() {
-        return Err(UfcError::invalid(format!("the PDF has {} page(s); page {n} does not exist", pages.len())));
+        return Err(UfcError::invalid(format!(
+            "the PDF has {} page(s); page {n} does not exist",
+            pages.len()
+        )));
     }
     let img = render_one(ctx, &pages[n - 1], ctx.opt_i64("dpi").clamp(36, 600) as f32)?;
     super::image::encode(ctx, img, ctx.route.to)
 }
 
-pub fn render_one(ctx: &Ctx, page: &hayro::hayro_syntax::page::Page, dpi: f32) -> Result<DynamicImage> {
+pub fn render_one(
+    ctx: &Ctx,
+    page: &hayro::hayro_syntax::page::Page,
+    dpi: f32,
+) -> Result<DynamicImage> {
     use hayro::vello_cpu::color::palette::css::WHITE;
     let scale = dpi / 72.0;
     let (w, h) = page.render_dimensions();
     let (pw, ph) = ((w * scale).ceil(), (h * scale).ceil());
     if pw >= 65_535.0 || ph >= 65_535.0 || (pw as u64 * ph as u64) > ctx.limits.max_image_pixels {
-        return Err(UfcError::resource(format!("page renders to {pw}×{ph} px at {dpi} DPI, above the safety limit; lower the DPI")));
+        return Err(UfcError::resource(format!(
+            "page renders to {pw}×{ph} px at {dpi} DPI, above the safety limit; lower the DPI"
+        )));
     }
     ctx.check_cancel()?;
     let cache = hayro::RenderCache::new();
@@ -121,11 +143,16 @@ pub fn render_one(ctx: &Ctx, page: &hayro::hayro_syntax::page::Page, dpi: f32) -
         &cache,
         &settings,
         &hayro::RenderSettings::default(),
-        &hayro::PixmapSettings { x_scale: scale, y_scale: scale, bg_color: WHITE },
+        &hayro::PixmapSettings {
+            x_scale: scale,
+            y_scale: scale,
+            bg_color: WHITE,
+        },
     );
     let (pw, ph) = (pix.width() as u32, pix.height() as u32);
     let rgba = pix.take_rgba8(hayro::vello_cpu::peniko::ImageAlphaType::Alpha);
-    let img = image::RgbaImage::from_raw(pw, ph, rgba).ok_or_else(|| UfcError::internal("render buffer size mismatch"))?;
+    let img = image::RgbaImage::from_raw(pw, ph, rgba)
+        .ok_or_else(|| UfcError::internal("render buffer size mismatch"))?;
     Ok(DynamicImage::ImageRgba8(img))
 }
 
@@ -136,7 +163,11 @@ fn extract_text(ctx: &Ctx) -> Result<()> {
     let text = match r {
         Ok(Ok(t)) => t,
         Ok(Err(e)) => return Err(UfcError::invalid(format!("could not extract text: {e}"))),
-        Err(_) => return Err(UfcError::invalid("the PDF's text layer could not be parsed")),
+        Err(_) => {
+            return Err(UfcError::invalid(
+                "the PDF's text layer could not be parsed",
+            ));
+        }
     };
     ctx.write_output(text.as_bytes())
 }
@@ -152,7 +183,13 @@ struct Doc {
 
 impl Doc {
     fn new() -> Self {
-        let mut d = Self { pdf: Pdf::new(), next: 1, catalog: Ref::new(1), tree: Ref::new(2), pages: vec![] };
+        let mut d = Self {
+            pdf: Pdf::new(),
+            next: 1,
+            catalog: Ref::new(1),
+            tree: Ref::new(2),
+            pages: vec![],
+        };
         d.catalog = d.alloc();
         d.tree = d.alloc();
         d
@@ -165,9 +202,14 @@ impl Doc {
     fn finish(mut self) -> Vec<u8> {
         self.pdf.catalog(self.catalog).pages(self.tree);
         let count = self.pages.len() as i32;
-        self.pdf.pages(self.tree).kids(self.pages.iter().copied()).count(count);
+        self.pdf
+            .pages(self.tree)
+            .kids(self.pages.iter().copied())
+            .count(count);
         let info = Ref::new(self.next);
-        self.pdf.document_info(info).producer(pdf_writer::TextStr("Ultimate File Converter"));
+        self.pdf
+            .document_info(info)
+            .producer(pdf_writer::TextStr("Ultimate File Converter"));
         self.pdf.finish()
     }
 }
@@ -230,7 +272,11 @@ fn image_to_pdf(ctx: &Ctx) -> Result<()> {
     let (img_w_pt, img_h_pt) = (w as f32 * 72.0 / dpi, h as f32 * 72.0 / dpi);
     let (page_w, page_h, draw_w, draw_h) = match ctx.opt("page_size") {
         size @ ("a4" | "letter") => {
-            let (pw, ph) = if size == "a4" { (595.28, 841.89) } else { (612.0, 792.0) };
+            let (pw, ph) = if size == "a4" {
+                (595.28, 841.89)
+            } else {
+                (612.0, 792.0)
+            };
             let (pw, ph) = if w > h { (ph, pw) } else { (pw, ph) };
             let margin = 36.0;
             let s = ((pw - 2.0 * margin) / w as f32).min((ph - 2.0 * margin) / h as f32);
@@ -240,7 +286,14 @@ fn image_to_pdf(ctx: &Ctx) -> Result<()> {
     };
     let mut content = Content::new();
     content.save_state();
-    content.transform([draw_w, 0.0, 0.0, draw_h, (page_w - draw_w) / 2.0, (page_h - draw_h) / 2.0]);
+    content.transform([
+        draw_w,
+        0.0,
+        0.0,
+        draw_h,
+        (page_w - draw_w) / 2.0,
+        (page_h - draw_h) / 2.0,
+    ]);
     content.x_object(Name(b"Im0"));
     content.restore_state();
     let content_ref = doc.alloc();
@@ -248,7 +301,9 @@ fn image_to_pdf(ctx: &Ctx) -> Result<()> {
     let page_ref = doc.alloc();
     let tree = doc.tree;
     let mut page = doc.pdf.page(page_ref);
-    page.media_box(Rect::new(0.0, 0.0, page_w, page_h)).parent(tree).contents(content_ref);
+    page.media_box(Rect::new(0.0, 0.0, page_w, page_h))
+        .parent(tree)
+        .contents(content_ref);
     page.resources().x_objects().pair(Name(b"Im0"), img_ref);
     page.finish();
     doc.pages.push(page_ref);
@@ -266,7 +321,11 @@ fn deflate(data: &[u8]) -> Vec<u8> {
 pub fn wrap_lines(text: &str, cols: usize) -> Vec<String> {
     let mut out = Vec::new();
     for raw in text.replace("\r\n", "\n").replace('\r', "\n").split('\n') {
-        let line: String = raw.replace('\t', "    ").chars().filter(|c| !c.is_control()).collect();
+        let line: String = raw
+            .replace('\t', "    ")
+            .chars()
+            .filter(|c| !c.is_control())
+            .collect();
         if line.is_empty() {
             out.push(String::new());
             continue;
@@ -284,11 +343,18 @@ pub fn wrap_lines(text: &str, cols: usize) -> Vec<String> {
 
 fn text_to_pdf(ctx: &Ctx) -> Result<()> {
     let text = ctx.read_input_text()?;
-    let face = ttf_parser::Face::parse(crate::assets::DEJAVU_SANS_MONO, 0).map_err(|_| UfcError::internal("bundled font is invalid"))?;
+    let face = ttf_parser::Face::parse(crate::assets::DEJAVU_SANS_MONO, 0)
+        .map_err(|_| UfcError::internal("bundled font is invalid"))?;
     let upem = face.units_per_em() as f32;
-    let adv = face.glyph_hor_advance(face.glyph_index('M').unwrap_or_default()).unwrap_or(1233) as f32;
+    let adv = face
+        .glyph_hor_advance(face.glyph_index('M').unwrap_or_default())
+        .unwrap_or(1233) as f32;
     let font_size = ctx.opt_f64("font_size").clamp(6.0, 24.0) as f32;
-    let (pw, ph) = if ctx.opt("page_size") == "letter" { (612.0, 792.0) } else { (595.28, 841.89) };
+    let (pw, ph) = if ctx.opt("page_size") == "letter" {
+        (612.0, 792.0)
+    } else {
+        (595.28, 841.89)
+    };
     let margin = 50.0;
     let char_w = adv / upem * font_size;
     let leading = font_size * 1.2;
@@ -297,7 +363,10 @@ fn text_to_pdf(ctx: &Ctx) -> Result<()> {
     let lines = wrap_lines(&text, cols);
     let page_count = lines.len().div_ceil(rows).max(1);
     if page_count as u32 > ctx.limits.max_render_pages {
-        return Err(UfcError::resource(format!("text needs {page_count} pages; the limit is {}", ctx.limits.max_render_pages)));
+        return Err(UfcError::resource(format!(
+            "text needs {page_count} pages; the limit is {}",
+            ctx.limits.max_render_pages
+        )));
     }
 
     let mut doc = Doc::new();
@@ -342,7 +411,9 @@ fn text_to_pdf(ctx: &Ctx) -> Result<()> {
         let pref = doc.alloc();
         let tree = doc.tree;
         let mut page = doc.pdf.page(pref);
-        page.media_box(Rect::new(0.0, 0.0, pw, ph)).parent(tree).contents(cref);
+        page.media_box(Rect::new(0.0, 0.0, pw, ph))
+            .parent(tree)
+            .contents(cref);
         page.resources().fonts().pair(Name(b"F0"), font_ref);
         page.finish();
         doc.pages.push(pref);
@@ -359,7 +430,11 @@ fn text_to_pdf(ctx: &Ctx) -> Result<()> {
     let mut cid = doc.pdf.cid_font(cid_ref);
     cid.subtype(pdf_writer::types::CidFontType::Type2)
         .base_font(base)
-        .system_info(pdf_writer::types::SystemInfo { registry: Str(b"Adobe"), ordering: Str(b"Identity"), supplement: 0 })
+        .system_info(pdf_writer::types::SystemInfo {
+            registry: Str(b"Adobe"),
+            ordering: Str(b"Identity"),
+            supplement: 0,
+        })
         .font_descriptor(desc_ref)
         .default_width(dw);
     cid.cid_to_gid_map_predefined(Name(b"Identity"));
@@ -369,8 +444,15 @@ fn text_to_pdf(ctx: &Ctx) -> Result<()> {
     doc.pdf
         .font_descriptor(desc_ref)
         .name(base)
-        .flags(pdf_writer::types::FontFlags::FIXED_PITCH | pdf_writer::types::FontFlags::NON_SYMBOLIC)
-        .bbox(Rect::new(bbox.x_min as f32 * s, bbox.y_min as f32 * s, bbox.x_max as f32 * s, bbox.y_max as f32 * s))
+        .flags(
+            pdf_writer::types::FontFlags::FIXED_PITCH | pdf_writer::types::FontFlags::NON_SYMBOLIC,
+        )
+        .bbox(Rect::new(
+            bbox.x_min as f32 * s,
+            bbox.y_min as f32 * s,
+            bbox.x_max as f32 * s,
+            bbox.y_max as f32 * s,
+        ))
         .italic_angle(0.0)
         .ascent(face.ascender() as f32 * s)
         .descent(face.descender() as f32 * s)
@@ -381,10 +463,17 @@ fn text_to_pdf(ctx: &Ctx) -> Result<()> {
     doc.pdf
         .stream(file_ref, &font_data)
         .filter(Filter::FlateDecode)
-        .pair(Name(b"Length1"), crate::assets::DEJAVU_SANS_MONO.len() as i32);
+        .pair(
+            Name(b"Length1"),
+            crate::assets::DEJAVU_SANS_MONO.len() as i32,
+        );
     let mut cmap = pdf_writer::types::UnicodeCmap::new(
         Name(b"Custom"),
-        pdf_writer::types::SystemInfo { registry: Str(b"Adobe"), ordering: Str(b"UCS"), supplement: 0 },
+        pdf_writer::types::SystemInfo {
+            registry: Str(b"Adobe"),
+            ordering: Str(b"UCS"),
+            supplement: 0,
+        },
     );
     for (gid, ch) in &used {
         cmap.pair(*gid, *ch);
@@ -396,7 +485,10 @@ fn text_to_pdf(ctx: &Ctx) -> Result<()> {
 fn svg_to_pdf(ctx: &Ctx) -> Result<()> {
     use usvg045 as usvg;
     let data = ctx.read_input()?;
-    let mut opt = usvg::Options { resources_dir: None, ..Default::default() };
+    let mut opt = usvg::Options {
+        resources_dir: None,
+        ..Default::default()
+    };
     opt.image_href_resolver = usvg::ImageHrefResolver {
         resolve_data: usvg::ImageHrefResolver::default_data_resolver(),
         resolve_string: Box::new(|_, _| None),
@@ -410,16 +502,22 @@ fn svg_to_pdf(ctx: &Ctx) -> Result<()> {
     db.set_monospace_family("DejaVu Sans Mono");
     opt.fontdb = std::sync::Arc::new(db);
     opt.font_family = "DejaVu Sans".into();
-    let tree = usvg::Tree::from_data(&data, &opt).map_err(|e| UfcError::invalid(format!("invalid SVG: {e}")))?;
-    let pdf = svg2pdf::to_pdf(&tree, svg2pdf::ConversionOptions::default(), svg2pdf::PageOptions::default())
-        .map_err(|e| UfcError::invalid(format!("SVG could not be converted to PDF: {e}")))?;
+    let tree = usvg::Tree::from_data(&data, &opt)
+        .map_err(|e| UfcError::invalid(format!("invalid SVG: {e}")))?;
+    let pdf = svg2pdf::to_pdf(
+        &tree,
+        svg2pdf::ConversionOptions::default(),
+        svg2pdf::PageOptions::default(),
+    )
+    .map_err(|e| UfcError::invalid(format!("SVG could not be converted to PDF: {e}")))?;
     ctx.write_output(&pdf)
 }
 
 /// Validation: the output must parse and have at least one page.
 pub fn validate_pdf(path: &Path) -> Result<()> {
     let data = std::fs::read(path).map_err(|e| UfcError::io_at(path, e))?;
-    let pdf = hayro::hayro_syntax::Pdf::new(data).map_err(|e| UfcError::validation(format!("output is not a valid PDF: {e:?}")))?;
+    let pdf = hayro::hayro_syntax::Pdf::new(data)
+        .map_err(|e| UfcError::validation(format!("output is not a valid PDF: {e:?}")))?;
     if pdf.pages().is_empty() {
         return Err(UfcError::validation("output PDF has no pages"));
     }

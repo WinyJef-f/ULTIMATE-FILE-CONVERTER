@@ -69,7 +69,11 @@ pub fn register(routes: &mut Vec<Route>) {
                 "docx" | "xlsx" | "pptx" | "odt" | "ods" | "odp" => Validation::ZipContainer,
                 _ => Validation::TextUtf8,
             };
-            let validation = if matches!(*to, "doc" | "xls" | "ppt" | "rtf") { Validation::Signature } else { validation };
+            let validation = if matches!(*to, "doc" | "xls" | "ppt" | "rtf") {
+                Validation::Signature
+            } else {
+                validation
+            };
             routes.push(
                 RouteBuilder::new(from, to, EngineKind::LibreOffice, libreoffice)
                     .describe(format!(
@@ -89,22 +93,34 @@ fn sheet_to_data(ctx: &Ctx) -> Result<()> {
     use calamine::{Data, Reader, open_workbook_auto};
     let meta = std::fs::metadata(ctx.input).map_err(|e| UfcError::io_at(ctx.input, e))?;
     if meta.len() > ctx.limits.max_in_memory_input_bytes {
-        return Err(UfcError::resource("workbook is larger than the in-memory limit"));
+        return Err(UfcError::resource(
+            "workbook is larger than the in-memory limit",
+        ));
     }
     // calamine picks the reader by extension, so give it a correctly named copy.
     let named = ctx.work_dir.join(format!("input.{}", ctx.route.from));
     std::fs::copy(ctx.input, &named).map_err(|e| UfcError::io_at(ctx.input, e))?;
-    let mut wb = open_workbook_auto(&named).map_err(|e| UfcError::invalid(format!("could not open workbook: {e}")))?;
+    let mut wb = open_workbook_auto(&named)
+        .map_err(|e| UfcError::invalid(format!("could not open workbook: {e}")))?;
     let names = wb.sheet_names().to_vec();
     let idx = ctx.opt_i64("sheet").max(1) as usize - 1;
-    let name = names.get(idx).ok_or_else(|| UfcError::invalid(format!("the workbook has {} sheet(s)", names.len())))?.clone();
-    let range = wb.worksheet_range(&name).map_err(|e| UfcError::invalid(format!("could not read sheet '{name}': {e}")))?;
+    let name = names
+        .get(idx)
+        .ok_or_else(|| UfcError::invalid(format!("the workbook has {} sheet(s)", names.len())))?
+        .clone();
+    let range = wb
+        .worksheet_range(&name)
+        .map_err(|e| UfcError::invalid(format!("could not read sheet '{name}': {e}")))?;
     let cell = |d: &Data| -> String {
         match d {
             Data::Empty => String::new(),
             Data::String(s) => s.clone(),
             Data::Float(f) => {
-                if f.fract() == 0.0 && f.abs() < 1e15 { format!("{}", *f as i64) } else { f.to_string() }
+                if f.fract() == 0.0 && f.abs() < 1e15 {
+                    format!("{}", *f as i64)
+                } else {
+                    f.to_string()
+                }
             }
             Data::Int(i) => i.to_string(),
             Data::Bool(b) => b.to_string(),
@@ -116,10 +132,15 @@ fn sheet_to_data(ctx: &Ctx) -> Result<()> {
     let rows: Vec<Vec<String>> = range.rows().map(|r| r.iter().map(cell).collect()).collect();
     match ctx.route.to {
         "csv" | "tsv" => {
-            let out = std::fs::File::create(ctx.output).map_err(|e| UfcError::io_at(ctx.output, e))?;
-            let mut w = csv::WriterBuilder::new().delimiter(if ctx.route.to == "tsv" { b'\t' } else { b',' }).flexible(true).from_writer(out);
+            let out =
+                std::fs::File::create(ctx.output).map_err(|e| UfcError::io_at(ctx.output, e))?;
+            let mut w = csv::WriterBuilder::new()
+                .delimiter(if ctx.route.to == "tsv" { b'\t' } else { b',' })
+                .flexible(true)
+                .from_writer(out);
             for r in &rows {
-                w.write_record(r).map_err(|e| UfcError::internal(e.to_string()))?;
+                w.write_record(r)
+                    .map_err(|e| UfcError::internal(e.to_string()))?;
             }
             w.flush().map_err(|e| UfcError::io_at(ctx.output, e))?;
             Ok(())
@@ -131,21 +152,31 @@ fn sheet_to_data(ctx: &Ctx) -> Result<()> {
             for r in it {
                 let mut o = serde_json::Map::new();
                 for (i, v) in r.into_iter().enumerate() {
-                    let k = header.get(i).filter(|h| !h.is_empty()).cloned().unwrap_or_else(|| format!("column{}", i + 1));
+                    let k = header
+                        .get(i)
+                        .filter(|h| !h.is_empty())
+                        .cloned()
+                        .unwrap_or_else(|| format!("column{}", i + 1));
                     o.insert(k, serde_json::Value::String(v));
                 }
                 arr.push(serde_json::Value::Object(o));
             }
-            let s = serde_json::to_string_pretty(&serde_json::Value::Array(arr)).map_err(|e| UfcError::internal(e.to_string()))?;
+            let s = serde_json::to_string_pretty(&serde_json::Value::Array(arr))
+                .map_err(|e| UfcError::internal(e.to_string()))?;
             ctx.write_output(s.as_bytes())
         }
     }
 }
 
 fn table_to_xlsx(ctx: &Ctx) -> Result<()> {
-    let rows = super::data::read_table(ctx.input, if ctx.route.from == "tsv" { b'\t' } else { b',' })?;
+    let rows = super::data::read_table(
+        ctx.input,
+        if ctx.route.from == "tsv" { b'\t' } else { b',' },
+    )?;
     if rows.len() > 1_048_576 {
-        return Err(UfcError::invalid("Excel worksheets hold at most 1,048,576 rows"));
+        return Err(UfcError::invalid(
+            "Excel worksheets hold at most 1,048,576 rows",
+        ));
     }
     let mut wb = rust_xlsxwriter::Workbook::new();
     let ws = wb.add_worksheet();
@@ -155,7 +186,9 @@ fn table_to_xlsx(ctx: &Ctx) -> Result<()> {
     let xe = |e: rust_xlsxwriter::XlsxError| UfcError::invalid(format!("XLSX: {e}"));
     for (r, row) in rows.iter().enumerate() {
         if row.len() > 16_384 {
-            return Err(UfcError::invalid("Excel worksheets hold at most 16,384 columns"));
+            return Err(UfcError::invalid(
+                "Excel worksheets hold at most 16,384 columns",
+            ));
         }
         if r % 10_000 == 0 {
             ctx.check_cancel()?;
@@ -163,8 +196,17 @@ fn table_to_xlsx(ctx: &Ctx) -> Result<()> {
         for (c, v) in row.iter().enumerate() {
             let (r32, c16) = (r as u32, c as u16);
             if r == 0 && header {
-                ws.write_string_with_format(r32, c16, v, &bold).map_err(xe)?;
-            } else if infer && let Ok(n) = v.trim().parse::<f64>().map_err(|_| ()).and_then(|n| if n.is_finite() && !v.trim().is_empty() { Ok(n) } else { Err(()) }) {
+                ws.write_string_with_format(r32, c16, v, &bold)
+                    .map_err(xe)?;
+            } else if infer
+                && let Ok(n) = v.trim().parse::<f64>().map_err(|_| ()).and_then(|n| {
+                    if n.is_finite() && !v.trim().is_empty() {
+                        Ok(n)
+                    } else {
+                        Err(())
+                    }
+                })
+            {
                 ws.write_number(r32, c16, n).map_err(xe)?;
             } else {
                 ws.write_string(r32, c16, v).map_err(xe)?;
@@ -198,7 +240,12 @@ fn libreoffice(ctx: &Ctx) -> Result<()> {
     let outdir = job.join("out");
     let profile = job.join("profile");
     std::fs::create_dir_all(&outdir).map_err(|e| UfcError::io_at(&outdir, e))?;
-    let input = job.join(format!("document.{}", crate::format::by_id(ctx.route.from).unwrap().default_extension()));
+    let input = job.join(format!(
+        "document.{}",
+        crate::format::by_id(ctx.route.from)
+            .unwrap()
+            .default_extension()
+    ));
     std::fs::copy(ctx.input, &input).map_err(|e| UfcError::io_at(ctx.input, e))?;
     let profile_url = file_url(&profile);
     let args: Vec<OsString> = vec![
@@ -237,12 +284,16 @@ fn file_url(p: &std::path::Path) -> String {
             enc.push_str(&format!("%{b:02X}"));
         }
     }
-    if enc.starts_with('/') { format!("file://{enc}") } else { format!("file:///{enc}") }
+    if enc.starts_with('/') {
+        format!("file://{enc}")
+    } else {
+        format!("file:///{enc}")
+    }
 }
 
 /// Excel serial date (1900 system, days since 1899-12-30) to ISO 8601.
 fn excel_serial_to_iso(serial: f64) -> String {
-    if !serial.is_finite() || serial < 0.0 || serial > 2_958_465.0 {
+    if !serial.is_finite() || !(0.0..=2_958_465.0).contains(&serial) {
         return serial.to_string();
     }
     let days = serial.floor() as i64;
@@ -260,7 +311,12 @@ fn excel_serial_to_iso(serial: f64) -> String {
     if secs == 0 {
         format!("{y:04}-{m:02}-{d:02}")
     } else {
-        format!("{y:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}", secs / 3600, (secs / 60) % 60, secs % 60)
+        format!(
+            "{y:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}",
+            secs / 3600,
+            (secs / 60) % 60,
+            secs % 60
+        )
     }
 }
 

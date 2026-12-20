@@ -18,7 +18,9 @@ pub fn register(routes: &mut Vec<Route>) {
     );
     routes.push(
         RouteBuilder::new("md", "txt", EngineKind::Builtin, md_to_txt)
-            .describe("Strips Markdown syntax and keeps the readable text, one paragraph per block.")
+            .describe(
+                "Strips Markdown syntax and keeps the readable text, one paragraph per block.",
+            )
             .fidelity(Fidelity::Partial)
             .validate(Validation::TextUtf8)
             .fixture("md")
@@ -37,7 +39,9 @@ pub fn register(routes: &mut Vec<Route>) {
     );
     routes.push(
         RouteBuilder::new("txt", "html", EngineKind::Builtin, txt_to_html)
-            .describe("Wraps the text in an HTML page as preformatted text, escaping special characters.")
+            .describe(
+                "Wraps the text in an HTML page as preformatted text, escaping special characters.",
+            )
             .validate(Validation::TextUtf8)
             .fixture("txt")
             .cost(1)
@@ -54,7 +58,10 @@ pub fn register(routes: &mut Vec<Route>) {
 }
 
 pub fn escape_html(s: &str) -> String {
-    s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
+    s.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
 }
 
 fn page(title: &str, body: &str) -> String {
@@ -66,12 +73,18 @@ fn page(title: &str, body: &str) -> String {
 }
 
 fn title_of(ctx: &Ctx) -> String {
-    ctx.input.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default()
+    ctx.input
+        .file_stem()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_default()
 }
 
 fn md_options() -> pulldown_cmark::Options {
     use pulldown_cmark::Options;
-    Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH | Options::ENABLE_TASKLISTS | Options::ENABLE_FOOTNOTES
+    Options::ENABLE_TABLES
+        | Options::ENABLE_STRIKETHROUGH
+        | Options::ENABLE_TASKLISTS
+        | Options::ENABLE_FOOTNOTES
 }
 
 fn md_to_html(ctx: &Ctx) -> Result<()> {
@@ -79,7 +92,11 @@ fn md_to_html(ctx: &Ctx) -> Result<()> {
     let parser = pulldown_cmark::Parser::new_ext(&text, md_options());
     let mut body = String::new();
     pulldown_cmark::html::push_html(&mut body, parser);
-    let out = if ctx.opt_bool("standalone") { page(&title_of(ctx), &body) } else { body };
+    let out = if ctx.opt_bool("standalone") {
+        page(&title_of(ctx), &body)
+    } else {
+        body
+    };
     ctx.write_output(out.as_bytes())
 }
 
@@ -105,7 +122,9 @@ fn md_to_txt(ctx: &Ctx) -> Result<()> {
                 out.push_str("- ");
             }
             Event::End(TagEnd::Item) => out.push('\n'),
-            Event::End(TagEnd::Paragraph | TagEnd::Heading(_) | TagEnd::CodeBlock | TagEnd::BlockQuote(_)) => out.push_str("\n\n"),
+            Event::End(
+                TagEnd::Paragraph | TagEnd::Heading(_) | TagEnd::CodeBlock | TagEnd::BlockQuote(_),
+            ) => out.push_str("\n\n"),
             Event::End(TagEnd::TableCell) => out.push('\t'),
             Event::End(TagEnd::TableRow | TagEnd::TableHead) => out.push('\n'),
             Event::TaskListMarker(done) => out.push_str(if done { "[x] " } else { "[ ] " }),
@@ -120,7 +139,8 @@ fn md_to_txt(ctx: &Ctx) -> Result<()> {
 fn html_to_txt(ctx: &Ctx) -> Result<()> {
     let bytes = ctx.read_input()?;
     let width = ctx.opt_i64("width").clamp(20, 1000) as usize;
-    let text = html2text::from_read(&bytes[..], width).map_err(|e| UfcError::invalid(format!("could not render HTML: {e}")))?;
+    let text = html2text::from_read(&bytes[..], width)
+        .map_err(|e| UfcError::invalid(format!("could not render HTML: {e}")))?;
     ctx.write_output(text.as_bytes())
 }
 

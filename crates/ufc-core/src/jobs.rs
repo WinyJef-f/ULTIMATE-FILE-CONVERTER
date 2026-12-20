@@ -47,7 +47,10 @@ pub enum JobState {
 
 impl JobState {
     pub fn is_terminal(self) -> bool {
-        matches!(self, JobState::Completed | JobState::Skipped | JobState::Failed | JobState::Cancelled)
+        matches!(
+            self,
+            JobState::Completed | JobState::Skipped | JobState::Failed | JobState::Cancelled
+        )
     }
 }
 
@@ -106,7 +109,12 @@ pub struct Converter {
 }
 
 /// Unique, safe output path. Never returns the input path.
-pub fn resolve_output(input: &Path, out_dir: &Path, ext: &str, collision: Collision) -> Result<Option<PathBuf>> {
+pub fn resolve_output(
+    input: &Path,
+    out_dir: &Path,
+    ext: &str,
+    collision: Collision,
+) -> Result<Option<PathBuf>> {
     let stem = input
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
@@ -115,7 +123,13 @@ pub fn resolve_output(input: &Path, out_dir: &Path, ext: &str, collision: Collis
     let stem = match format::by_file_name(&stem) {
         Some(f) => {
             let lower = stem.to_ascii_lowercase();
-            let ext_len = f.extensions.iter().filter(|e| lower.ends_with(&format!(".{e}"))).map(|e| e.len() + 1).max().unwrap_or(0);
+            let ext_len = f
+                .extensions
+                .iter()
+                .filter(|e| lower.ends_with(&format!(".{e}")))
+                .map(|e| e.len() + 1)
+                .max()
+                .unwrap_or(0);
             stem[..stem.len() - ext_len].to_string()
         }
         None => match stem.rfind('.') {
@@ -126,13 +140,20 @@ pub fn resolve_output(input: &Path, out_dir: &Path, ext: &str, collision: Collis
     let stem = sanitize_file_stem(&stem);
     let input_canon = input.canonicalize().ok();
     let candidate = out_dir.join(format!("{stem}.{ext}"));
-    let same_as_input = |p: &Path| input_canon.as_deref().is_some_and(|ic| p.canonicalize().ok().as_deref() == Some(ic));
+    let same_as_input = |p: &Path| {
+        input_canon
+            .as_deref()
+            .is_some_and(|ic| p.canonicalize().ok().as_deref() == Some(ic))
+    };
     if !candidate.exists() && candidate.symlink_metadata().is_err() {
         return Ok(Some(candidate));
     }
     match collision {
         Collision::Skip => Ok(None),
-        Collision::Overwrite if !same_as_input(&candidate) && candidate.symlink_metadata().is_ok_and(|m| m.is_file()) => {
+        Collision::Overwrite
+            if !same_as_input(&candidate)
+                && candidate.symlink_metadata().is_ok_and(|m| m.is_file()) =>
+        {
             Ok(Some(candidate))
         }
         _ => {
@@ -151,7 +172,13 @@ pub fn resolve_output(input: &Path, out_dir: &Path, ext: &str, collision: Collis
 pub fn sanitize_file_stem(stem: &str) -> String {
     let mut s: String = stem
         .chars()
-        .map(|c| if c.is_control() || matches!(c, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|') { '_' } else { c })
+        .map(|c| {
+            if c.is_control() || matches!(c, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|') {
+                '_'
+            } else {
+                c
+            }
+        })
         .collect();
     s = s.trim().trim_end_matches('.').to_string();
     if s.is_empty() || s == "." || s == ".." {
@@ -160,7 +187,9 @@ pub fn sanitize_file_stem(stem: &str) -> String {
     let upper = s.to_ascii_uppercase();
     let base = upper.split('.').next().unwrap_or("");
     let reserved = matches!(base, "CON" | "PRN" | "AUX" | "NUL")
-        || ((base.starts_with("COM") || base.starts_with("LPT")) && base.len() == 4 && base.as_bytes()[3].is_ascii_digit());
+        || ((base.starts_with("COM") || base.starts_with("LPT"))
+            && base.len() == 4
+            && base.as_bytes()[3].is_ascii_digit());
     if reserved {
         s.insert(0, '_');
     }
@@ -169,16 +198,30 @@ pub fn sanitize_file_stem(stem: &str) -> String {
 
 impl Converter {
     pub fn new(registry: Arc<Registry>, config: Config, engines: Arc<Engines>) -> Self {
-        Self { registry, config, engines }
+        Self {
+            registry,
+            config,
+            engines,
+        }
     }
 
     pub fn planner(&self) -> Planner<'_> {
-        Planner { registry: &self.registry, config: &self.config, engines: &self.engines }
+        Planner {
+            registry: &self.registry,
+            config: &self.config,
+            engines: &self.engines,
+        }
     }
 
     /// Detect, plan and run one job. Never panics across the boundary; every
     /// failure is a typed error in the result.
-    pub fn run_job(&self, job: u64, spec: &JobSpec, cancel: &CancelToken, emit: &(dyn Fn(JobEvent) + Sync)) -> JobResult {
+    pub fn run_job(
+        &self,
+        job: u64,
+        spec: &JobSpec,
+        cancel: &CancelToken,
+        emit: &(dyn Fn(JobEvent) + Sync),
+    ) -> JobResult {
         let start = Instant::now();
         let mut res = JobResult {
             job,
@@ -198,7 +241,11 @@ impl Converter {
         match outcome {
             Ok(state) => res.state = state,
             Err(e) => {
-                res.state = if e.kind == ErrorKind::Cancelled { JobState::Cancelled } else { JobState::Failed };
+                res.state = if e.kind == ErrorKind::Cancelled {
+                    JobState::Cancelled
+                } else {
+                    JobState::Failed
+                };
                 res.output = None;
                 res.error = Some(e);
             }
@@ -220,7 +267,12 @@ impl Converter {
         emit: &(dyn Fn(JobEvent) + Sync),
         res: &mut JobResult,
     ) -> Result<JobState> {
-        emit(JobEvent { job, state: JobState::Planning, progress: None, message: None });
+        emit(JobEvent {
+            job,
+            state: JobState::Planning,
+            progress: None,
+            message: None,
+        });
         let input = &spec.input;
         let meta = std::fs::metadata(input).map_err(|e| UfcError::io_at(input, e))?;
         if !meta.is_file() {
@@ -236,41 +288,73 @@ impl Converter {
         }
         let from = match det.format {
             Some(f) => f.id,
-            None if spec.experimental || spec.route.as_deref().is_some_and(|r| r.starts_with("exp-")) => "bin",
+            None if spec.experimental
+                || spec.route.as_deref().is_some_and(|r| r.starts_with("exp-")) =>
+            {
+                "bin"
+            }
             None => {
                 return Err(UfcError::invalid(match det.note {
                     Some(n) => n,
-                    None => "unrecognised file format (content does not match any supported format)".into(),
+                    None => {
+                        "unrecognised file format (content does not match any supported format)"
+                            .into()
+                    }
                 }));
             }
         };
         if det.confidence == Confidence::Extension {
-            res.warnings.push(format!("format identified by extension only ({from})"));
+            res.warnings
+                .push(format!("format identified by extension only ({from})"));
         }
         res.detected = Some(from.to_string());
-        let plan = self.planner().plan(from, &spec.target, spec.experimental, spec.route.as_deref())?;
+        let plan =
+            self.planner()
+                .plan(from, &spec.target, spec.experimental, spec.route.as_deref())?;
         res.plan = Some(plan.clone());
-        let routes: Vec<_> = plan.route_ids.iter().map(|id| self.registry.get(id).expect("planned route exists")).collect();
+        let routes: Vec<_> = plan
+            .route_ids
+            .iter()
+            .map(|id| self.registry.get(id).expect("planned route exists"))
+            .collect();
 
         // Options: every user key must belong to some step; each step gets its own keys.
         let mut per_step = Vec::new();
         for k in spec.options.keys() {
             if !routes.iter().any(|r| r.option(k).is_some()) {
-                return Err(UfcError::invalid(format!("option '{k}' does not apply to route {}", plan.route_ids.join(" → "))));
+                return Err(UfcError::invalid(format!(
+                    "option '{k}' does not apply to route {}",
+                    plan.route_ids.join(" → ")
+                )));
             }
         }
         for r in &routes {
-            let given: BTreeMap<String, String> =
-                spec.options.iter().filter(|(k, _)| r.option(k).is_some()).map(|(k, v)| (k.clone(), v.clone())).collect();
+            let given: BTreeMap<String, String> = spec
+                .options
+                .iter()
+                .filter(|(k, _)| r.option(k).is_some())
+                .map(|(k, v)| (k.clone(), v.clone()))
+                .collect();
             per_step.push(r.resolve_options(&given).map_err(UfcError::invalid)?);
         }
 
         let target = format::by_id(&spec.target).expect("planner validated target");
-        let out_dir = match spec.output_dir.clone().or_else(|| self.config.output_dir.clone()) {
+        let out_dir = match spec
+            .output_dir
+            .clone()
+            .or_else(|| self.config.output_dir.clone())
+        {
             Some(d) => d,
-            None => input.parent().map(Path::to_path_buf).unwrap_or_else(|| PathBuf::from(".")),
+            None => input
+                .parent()
+                .map(Path::to_path_buf)
+                .unwrap_or_else(|| PathBuf::from(".")),
         };
-        let out_dir = if out_dir.as_os_str().is_empty() { PathBuf::from(".") } else { out_dir };
+        let out_dir = if out_dir.as_os_str().is_empty() {
+            PathBuf::from(".")
+        } else {
+            out_dir
+        };
         if !spec.dry_run {
             std::fs::create_dir_all(&out_dir).map_err(|e| UfcError::io_at(&out_dir, e))?;
         }
@@ -287,7 +371,10 @@ impl Converter {
         check_free_space(&out_dir, self.config.limits.min_free_disk_bytes, meta.len())?;
 
         // Isolated scratch directory for intermediates, removed on drop.
-        let work = tempfile::Builder::new().prefix("ufc-job-").tempdir().map_err(|e| UfcError::io_at(Path::new("temp"), e))?;
+        let work = tempfile::Builder::new()
+            .prefix("ufc-job-")
+            .tempdir()
+            .map_err(|e| UfcError::io_at(Path::new("temp"), e))?;
         // The final step writes beside the destination so the commit is an atomic rename.
         let prefix = crate::history::partial_prefix();
         let suffix = format!(".{ext}");
@@ -311,9 +398,15 @@ impl Converter {
             let step_out = if i + 1 == n {
                 partial.path().to_path_buf()
             } else {
-                work.path().join(format!("step{i}.{}", route.to_format().default_extension()))
+                work.path()
+                    .join(format!("step{i}.{}", route.to_format().default_extension()))
             };
-            emit(JobEvent { job, state: JobState::Running, progress: Some(i as f32 / n as f32), message: Some(route.id.clone()) });
+            emit(JobEvent {
+                job,
+                state: JobState::Running,
+                progress: Some(i as f32 / n as f32),
+                message: Some(route.id.clone()),
+            });
             let progress = |p: Option<f32>| {
                 emit(JobEvent {
                     job,
@@ -335,18 +428,38 @@ impl Converter {
                 warnings: &warnings,
             };
             let r = (route.convert)(&ctx);
-            res.warnings.extend(warnings.lock().map(|mut w| std::mem::take(&mut *w)).unwrap_or_default());
+            res.warnings.extend(
+                warnings
+                    .lock()
+                    .map(|mut w| std::mem::take(&mut *w))
+                    .unwrap_or_default(),
+            );
             r?;
             cancel_check(cancel)?;
             let len = std::fs::metadata(&step_out).map(|m| m.len()).unwrap_or(0);
             if len == 0 && route.to != "txt" {
-                return Err(UfcError::validation(format!("{} produced an empty file", route.id)));
+                return Err(UfcError::validation(format!(
+                    "{} produced an empty file",
+                    route.id
+                )));
             }
             current_input = step_out;
         }
-        emit(JobEvent { job, state: JobState::Validating, progress: None, message: None });
+        emit(JobEvent {
+            job,
+            state: JobState::Validating,
+            progress: None,
+            message: None,
+        });
         let last = routes.last().unwrap();
-        validate::validate(last.validation, target.id, partial.path(), input, &self.engines, &self.config.limits)?;
+        validate::validate(
+            last.validation,
+            target.id,
+            partial.path(),
+            input,
+            &self.engines,
+            &self.config.limits,
+        )?;
         cancel_check(cancel)?;
         let committed = commit(partial, &final_path, collision, input)?;
         res.output_bytes = std::fs::metadata(&committed).ok().map(|m| m.len());
@@ -362,7 +475,11 @@ impl Converter {
         all: &CancelToken,
         emit: &(dyn Fn(JobEvent) + Sync),
     ) -> Vec<JobResult> {
-        let workers = self.config.effective_concurrency().max(1).min(specs.len().max(1));
+        let workers = self
+            .config
+            .effective_concurrency()
+            .max(1)
+            .min(specs.len().max(1));
         let queue = Mutex::new(specs.into_iter().collect::<VecDeque<_>>());
         let results = Mutex::new(Vec::new());
         std::thread::scope(|s| {
@@ -403,16 +520,30 @@ impl Converter {
 }
 
 fn cancel_check(c: &CancelToken) -> Result<()> {
-    if c.is_cancelled() { Err(UfcError::cancelled()) } else { Ok(()) }
+    if c.is_cancelled() {
+        Err(UfcError::cancelled())
+    } else {
+        Ok(())
+    }
 }
 
-fn commit(partial: tempfile::NamedTempFile, dest: &Path, collision: Collision, input: &Path) -> Result<PathBuf> {
-    partial.as_file().sync_all().map_err(|e| UfcError::io_at(dest, e))?;
+fn commit(
+    partial: tempfile::NamedTempFile,
+    dest: &Path,
+    collision: Collision,
+    input: &Path,
+) -> Result<PathBuf> {
+    partial
+        .as_file()
+        .sync_all()
+        .map_err(|e| UfcError::io_at(dest, e))?;
     if collision == Collision::Overwrite && dest.exists() {
         if dest.canonicalize().ok() == input.canonicalize().ok() {
             return Err(UfcError::invalid("refusing to overwrite the source file"));
         }
-        partial.persist(dest).map_err(|e| UfcError::io_at(dest, e.error))?;
+        partial
+            .persist(dest)
+            .map_err(|e| UfcError::io_at(dest, e.error))?;
         return Ok(dest.to_path_buf());
     }
     match partial.persist_noclobber(dest) {
@@ -420,9 +551,15 @@ fn commit(partial: tempfile::NamedTempFile, dest: &Path, collision: Collision, i
         Err(e) if e.error.kind() == std::io::ErrorKind::AlreadyExists => {
             // Lost a race with another writer: pick the next free name.
             let dir = dest.parent().unwrap_or(Path::new("."));
-            let ext = dest.extension().map(|e| e.to_string_lossy().into_owned()).unwrap_or_default();
-            let next = resolve_output(dest, dir, &ext, Collision::Rename)?.ok_or_else(|| UfcError::internal("no name"))?;
-            e.file.persist_noclobber(&next).map_err(|e| UfcError::io_at(&next, e.error))?;
+            let ext = dest
+                .extension()
+                .map(|e| e.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            let next = resolve_output(dest, dir, &ext, Collision::Rename)?
+                .ok_or_else(|| UfcError::internal("no name"))?;
+            e.file
+                .persist_noclobber(&next)
+                .map_err(|e| UfcError::io_at(&next, e.error))?;
             Ok(next)
         }
         Err(e) => Err(UfcError::io_at(dest, e.error)),
@@ -459,14 +596,24 @@ mod tests {
         let input = d.path().join("pic.png");
         std::fs::write(&input, b"x").unwrap();
         // Same extension as the input: must not return the input itself, even with Overwrite.
-        let p = resolve_output(&input, d.path(), "png", Collision::Overwrite).unwrap().unwrap();
+        let p = resolve_output(&input, d.path(), "png", Collision::Overwrite)
+            .unwrap()
+            .unwrap();
         assert_ne!(p, input);
         assert_eq!(p.file_name().unwrap(), "pic (1).png");
-        let p = resolve_output(&input, d.path(), "jpg", Collision::Rename).unwrap().unwrap();
+        let p = resolve_output(&input, d.path(), "jpg", Collision::Rename)
+            .unwrap()
+            .unwrap();
         assert_eq!(p.file_name().unwrap(), "pic.jpg");
         std::fs::write(&p, b"y").unwrap();
-        assert!(resolve_output(&input, d.path(), "jpg", Collision::Skip).unwrap().is_none());
-        let p2 = resolve_output(&input, d.path(), "jpg", Collision::Overwrite).unwrap().unwrap();
+        assert!(
+            resolve_output(&input, d.path(), "jpg", Collision::Skip)
+                .unwrap()
+                .is_none()
+        );
+        let p2 = resolve_output(&input, d.path(), "jpg", Collision::Overwrite)
+            .unwrap()
+            .unwrap();
         assert_eq!(p2, p);
     }
 
@@ -475,7 +622,9 @@ mod tests {
         let d = tempfile::tempdir().unwrap();
         let input = d.path().join("backup.tar.gz");
         std::fs::write(&input, b"x").unwrap();
-        let p = resolve_output(&input, d.path(), "zip", Collision::Rename).unwrap().unwrap();
+        let p = resolve_output(&input, d.path(), "zip", Collision::Rename)
+            .unwrap()
+            .unwrap();
         assert_eq!(p.file_name().unwrap(), "backup.zip");
     }
 }

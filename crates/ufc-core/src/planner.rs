@@ -9,6 +9,9 @@ use crate::format::{self, Category};
 use crate::route::{Fidelity, Registry, Route, RouteClass};
 use serde::Serialize;
 
+/// Chain ranking key: (experimental steps, generic byte steps, worst fidelity, hops, cost).
+type Score = (u32, u32, u32, usize, u32);
+
 pub const MAX_HOPS: usize = 3;
 /// Intermediate formats a chain may pass through. Each is a lossless,
 /// universally readable representation of its family.
@@ -60,7 +63,11 @@ fn fidelity_rank(f: Fidelity) -> u32 {
 }
 
 fn combine(a: Fidelity, b: Fidelity) -> Fidelity {
-    if fidelity_rank(a) >= fidelity_rank(b) { a } else { b }
+    if fidelity_rank(a) >= fidelity_rank(b) {
+        a
+    } else {
+        b
+    }
 }
 
 impl<'a> Planner<'a> {
@@ -79,15 +86,13 @@ impl<'a> Planner<'a> {
         None
     }
 
-    /// Outgoing routes from `from`, including generic byte routes when the
-    /// caller explicitly works in experimental mode.
-    fn edges(&self, from: &str, first_hop: bool) -> Vec<&'a Route> {
+    /// Outgoing routes from `from`. Generic byte routes (`bin` → …) are only
+    /// planned for unrecognised input; for a recognised format they must be
+    /// chosen explicitly by route ID, so disabling e.g. exp-txt-to-png never
+    /// silently turns into packing the text's bytes into pixels.
+    fn edges(&self, from: &str, _first_hop: bool) -> Vec<&'a Route> {
         let reg: &'a Registry = self.registry;
-        let mut v: Vec<&'a Route> = reg.routes().iter().filter(|r| r.from == from).collect();
-        if first_hop && from != "bin" {
-            v.extend(reg.routes().iter().filter(|r| r.from == "bin"));
-        }
-        v
+        reg.routes().iter().filter(|r| r.from == from).collect()
     }
 
     /// Enumerate simple chains up to MAX_HOPS from `from`, ignoring policy.
@@ -113,13 +118,23 @@ impl<'a> Planner<'a> {
         out
     }
 
-    fn score(chain: &[&Route], from: &str) -> (u32, u32, u32, usize, u32) {
-        let exp = chain.iter().filter(|r| r.class == RouteClass::Experimental).count() as u32;
+    fn score(chain: &[&Route], from: &str) -> Score {
+        let exp = chain
+            .iter()
+            .filter(|r| r.class == RouteClass::Experimental)
+            .count() as u32;
         // Generic byte routes applied to a recognised format rank after every
         // format-specific chain: a PNG converted "to WAV" should be sonified,
         // not packed as raw bytes, unless the byte route is chosen explicitly.
-        let generic = chain.iter().filter(|r| r.from == "bin" && from != "bin").count() as u32;
-        let fid = chain.iter().map(|r| fidelity_rank(r.fidelity)).max().unwrap_or(0);
+        let generic = chain
+            .iter()
+            .filter(|r| r.from == "bin" && from != "bin")
+            .count() as u32;
+        let fid = chain
+            .iter()
+            .map(|r| fidelity_rank(r.fidelity))
+            .max()
+            .unwrap_or(0);
         let cost = chain.iter().map(|r| r.cost).sum();
         (exp, generic, fid, chain.len(), cost)
     }
@@ -145,8 +160,10 @@ impl<'a> Planner<'a> {
 
     /// All targets reachable from `from`, best chain per target.
     pub fn targets(&self, from: &str, experimental: bool) -> Vec<TargetOption> {
-        let mut best: std::collections::BTreeMap<&'static str, (Option<Blocked>, (u32, u32, u32, usize, u32), Vec<&Route>)> =
-            Default::default();
+        let mut best: std::collections::BTreeMap<
+            &'static str,
+            (Option<Blocked>, Score, Vec<&Route>),
+        > = Default::default();
         for chain in self.chains(from) {
             let to = chain.last().unwrap().to;
             if to == from {
@@ -156,7 +173,10 @@ impl<'a> Planner<'a> {
             let score = Self::score(&chain, from);
             let better = match best.get(to) {
                 None => true,
-                Some((b, s, _)) => (blocked.is_none() && b.is_some()) || (blocked.is_some() == b.is_some() && score < *s),
+                Some((b, s, _)) => {
+                    (blocked.is_none() && b.is_some())
+                        || (blocked.is_some() == b.is_some() && score < *s)
+                }
             };
             if better {
                 best.insert(to, (blocked, score, chain));
@@ -171,7 +191,9 @@ impl<'a> Planner<'a> {
                     category: f.category,
                     route_ids: chain.iter().map(|r| r.id.clone()).collect(),
                     experimental: chain.iter().any(|r| r.class == RouteClass::Experimental),
-                    fidelity: chain.iter().fold(Fidelity::Lossless, |a, r| combine(a, r.fidelity)),
+                    fidelity: chain
+                        .iter()
+                        .fold(Fidelity::Lossless, |a, r| combine(a, r.fidelity)),
                     blocked,
                     description: describe(&chain),
                 }
@@ -180,17 +202,30 @@ impl<'a> Planner<'a> {
     }
 
     /// Plan a conversion. `route_id` forces a specific single route.
-    pub fn plan(&self, from: &str, to: &str, experimental: bool, route_id: Option<&str>) -> Result<Plan> {
+    pub fn plan(
+        &self,
+        from: &str,
+        to: &str,
+        experimental: bool,
+        route_id: Option<&str>,
+    ) -> Result<Plan> {
         if experimental && !self.config.experimental_enabled {
             return Err(UfcError::disabled(
                 "experimental routes are turned off; enable the experimental master switch in Settings (or `ufc config experimental on`) first",
             ));
         }
-        let target = format::by_id(to).ok_or_else(|| UfcError::unsupported(format!("unknown target format '{to}'")))?;
+        let target = format::by_id(to)
+            .ok_or_else(|| UfcError::unsupported(format!("unknown target format '{to}'")))?;
         if let Some(id) = route_id {
-            let r = self.registry.get(id).ok_or_else(|| UfcError::unsupported(format!("unknown route '{id}'")))?;
+            let r = self
+                .registry
+                .get(id)
+                .ok_or_else(|| UfcError::unsupported(format!("unknown route '{id}'")))?;
             if r.to != target.id || !(r.from == from || r.from == "bin") {
-                return Err(UfcError::invalid(format!("route {id} converts {} to {}, not {from} to {to}", r.from, r.to)));
+                return Err(UfcError::invalid(format!(
+                    "route {id} converts {} to {}, not {from} to {to}",
+                    r.from, r.to
+                )));
             }
             let experimental = experimental || r.class == RouteClass::Experimental;
             if let Some(b) = self.blocked(r, experimental) {
@@ -198,8 +233,11 @@ impl<'a> Planner<'a> {
             }
             return Ok(make_plan(&[r]));
         }
-        let mut candidates: Vec<Vec<&Route>> =
-            self.chains(from).into_iter().filter(|c| c.last().unwrap().to == target.id).collect();
+        let mut candidates: Vec<Vec<&Route>> = self
+            .chains(from)
+            .into_iter()
+            .filter(|c| c.last().unwrap().to == target.id)
+            .collect();
         if candidates.is_empty() {
             return Err(UfcError::unsupported(format!(
                 "no conversion from {} to {} is available",
@@ -208,11 +246,17 @@ impl<'a> Planner<'a> {
             )));
         }
         candidates.sort_by_key(|c| Self::score(c, from));
-        if let Some(ok) = candidates.iter().find(|c| self.chain_block(c, experimental).is_none()) {
+        if let Some(ok) = candidates
+            .iter()
+            .find(|c| self.chain_block(c, experimental).is_none())
+        {
             return Ok(make_plan(ok));
         }
         let first = &candidates[0];
-        Err(blocked_error(self.chain_block(first, experimental).unwrap(), first))
+        Err(blocked_error(
+            self.chain_block(first, experimental).unwrap(),
+            first,
+        ))
     }
 }
 
@@ -230,7 +274,10 @@ fn blocked_error(b: Blocked, chain: &[&Route]) -> UfcError {
         ),
         Blocked::DependencyUnavailable => {
             let engines: Vec<&str> = chain.iter().map(|r| r.engine.label()).collect();
-            UfcError::dependency(format!("{ids} needs {} which is not available", engines.join(", ")))
+            UfcError::dependency(format!(
+                "{ids} needs {} which is not available",
+                engines.join(", ")
+            ))
         }
     }
 }
@@ -240,20 +287,32 @@ fn chain_semantics_ok(chain: &[&Route]) -> bool {
         return true;
     }
     // At most one step may discard content, and representations only start or end a chain.
-    let partial = chain.iter().filter(|r| r.fidelity == Fidelity::Partial).count();
-    let reps = chain.iter().filter(|r| r.fidelity == Fidelity::Representation).count();
+    let partial = chain
+        .iter()
+        .filter(|r| r.fidelity == Fidelity::Partial)
+        .count();
+    let reps = chain
+        .iter()
+        .filter(|r| r.fidelity == Fidelity::Representation)
+        .count();
     partial + reps <= 1 && chain.iter().skip(1).all(|r| r.from != "bin")
 }
 
 fn describe(chain: &[&Route]) -> String {
-    chain.iter().map(|r| r.description.as_str()).collect::<Vec<_>>().join(" Then: ")
+    chain
+        .iter()
+        .map(|r| r.description.as_str())
+        .collect::<Vec<_>>()
+        .join(" Then: ")
 }
 
 fn make_plan(chain: &[&Route]) -> Plan {
     Plan {
         route_ids: chain.iter().map(|r| r.id.clone()).collect(),
         experimental: chain.iter().any(|r| r.class == RouteClass::Experimental),
-        fidelity: chain.iter().fold(Fidelity::Lossless, |a, r| combine(a, r.fidelity)),
+        fidelity: chain
+            .iter()
+            .fold(Fidelity::Lossless, |a, r| combine(a, r.fidelity)),
         description: describe(chain),
     }
 }
