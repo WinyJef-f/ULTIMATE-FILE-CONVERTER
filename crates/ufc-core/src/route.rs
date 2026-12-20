@@ -352,6 +352,12 @@ impl Registry {
     pub fn routes(&self) -> &[Route] {
         &self.routes
     }
+    /// Test hook: replace one route's converter.
+    #[cfg(test)]
+    pub(crate) fn replace_convert(&mut self, id: &str, f: crate::convert::ConvertFn) {
+        let r = self.routes.iter_mut().find(|r| r.id == id).expect("route");
+        r.convert = f;
+    }
     pub fn get(&self, id: &str) -> Option<&Route> {
         self.routes.iter().find(|r| r.id == id)
     }

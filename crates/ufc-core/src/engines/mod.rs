@@ -221,6 +221,14 @@ impl Engines {
     pub fn has_ffmpeg_encoder(&self, name: &str) -> bool {
         self.ffmpeg_encoders.iter().any(|e| e == name)
     }
+    /// Hides encoders, to test fallbacks for FFmpeg builds that lack them
+    /// (e.g. the Windows ARM64 build has no libvpx).
+    #[doc(hidden)]
+    pub fn without_ffmpeg_encoders(mut self, names: &[&str]) -> Self {
+        self.ffmpeg_encoders
+            .retain(|e| !names.contains(&e.as_str()));
+        self
+    }
 }
 
 fn exe_name(base: &str) -> String {

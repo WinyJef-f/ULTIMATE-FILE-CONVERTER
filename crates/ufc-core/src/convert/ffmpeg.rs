@@ -263,7 +263,7 @@ fn codec_note(to: &str) -> &'static str {
 fn video_codec_note(to: &str) -> &'static str {
     match to {
         "mp4" | "mov" | "mkv" | "ts" => "H.264 video + AAC audio",
-        "webm" => "VP9 video + Opus audio",
+        "webm" => "VP9 video (AV1 where the FFmpeg build has no VP9) + Opus audio",
         "avi" => "MPEG-4 Part 2 video + MP3 audio",
         "mpeg" => "MPEG-2 video + MP2 audio",
         _ => "",
@@ -554,27 +554,47 @@ fn video_codec_args(ctx: &Ctx, to: &str) -> Result<Vec<String>> {
             ]);
         }
         "webm" => {
-            let enc = pick(ctx, &["libvpx-vp9", "libvpx"])?;
-            v.extend([
-                "-c:v".into(),
-                enc.into(),
-                "-crf".into(),
-                (ctx.opt_i64("quality") + 8).clamp(4, 63).to_string(),
-                "-b:v".into(),
-                "0".into(),
-                // Explicit: FFmpeg 9 otherwise picks gbrap for RGBA sources
-                // (e.g. GIF), which libvpx-vp9 rejects as non-standard.
-                "-pix_fmt".into(),
-                "yuv420p".into(),
-            ]);
-            v.extend([
-                "-row-mt".into(),
-                "1".into(),
-                "-deadline".into(),
-                "good".into(),
-                "-cpu-used".into(),
-                "4".into(),
-            ]);
+            // VP9 first; AV1 is the WebM fallback for FFmpeg builds without
+            // libvpx (the pinned Windows ARM64 build has none).
+            let enc = pick(ctx, &["libvpx-vp9", "libvpx", "libsvtav1", "librav1e"])?;
+            let q = ctx.opt_i64("quality");
+            v.extend(["-c:v".into(), enc.into()]);
+            match enc {
+                "libvpx-vp9" | "libvpx" => v.extend([
+                    "-crf".into(),
+                    (q + 8).clamp(4, 63).to_string(),
+                    "-b:v".into(),
+                    "0".into(),
+                    "-row-mt".into(),
+                    "1".into(),
+                    "-deadline".into(),
+                    "good".into(),
+                    "-cpu-used".into(),
+                    "4".into(),
+                ]),
+                "libsvtav1" => v.extend([
+                    "-crf".into(),
+                    (q + 12).clamp(1, 63).to_string(),
+                    "-preset".into(),
+                    "8".into(),
+                ]),
+                _ => v.extend([
+                    "-qp".into(),
+                    ((q + 12) * 4).clamp(1, 255).to_string(),
+                    "-speed".into(),
+                    "8".into(),
+                ]),
+            }
+            if enc != "libvpx-vp9" {
+                let codec = if enc == "libvpx" { "VP8" } else { "AV1" };
+                ctx.warn(format!(
+                    "video encoded as {codec}: this FFmpeg build has no VP9 encoder \
+                     (WebM {codec} plays in current browsers and VLC; some older devices only play VP9)"
+                ));
+            }
+            // Explicit: FFmpeg 9 otherwise picks gbrap for RGBA sources
+            // (e.g. GIF), which libvpx-vp9 rejects as non-standard.
+            v.extend(["-pix_fmt".into(), "yuv420p".into()]);
             v.extend([
                 "-c:a".into(),
                 pick(ctx, &["libopus", "libvorbis"])?.into(),

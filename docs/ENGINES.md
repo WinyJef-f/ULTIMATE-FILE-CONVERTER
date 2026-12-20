@@ -49,6 +49,7 @@ in `fixtures/files` and is run by `crates/ufc-core/tests/routes.rs`.
 | | |
 | --- | --- |
 | Version | 9.0.2 static build (9.0 on macOS arm64, 9.0.1 on Windows arm64: see the manifest notes) |
+| Build differences | The Windows arm64 build is configured without libvpx and libaom. WebM output there uses SVT-AV1 instead of VP9 (the job warns); every route still passes. |
 | Configuration | `--enable-gpl --enable-version3`, no `--enable-nonfree`; codecs include libx264, libx265, libvpx, libsvtav1, libaom, libmp3lame, libopus, libvorbis, libwebp |
 | Licence | **GPL-3.0-or-later** (as configured). Text: `licenses/GPL-3.0.txt`, installed as `engines/licenses/ffmpeg-GPL-3.0.txt` |
 | Obtained from | The `imageio-ffmpeg` 0.8.2 wheels on PyPI (the wrapper is BSD-2-Clause; only the `ffmpeg` executable is used). The Linux x86_64 binary identifies itself as BtbN FFmpeg-Builds `n9.0.2-17-g2a571b6068-20260930` |

@@ -173,7 +173,7 @@ A route is usable only when its engine is present. **Built-in** routes are compi
 | `gif-to-tga` | Built-in (Rust) | Partial | Decodes the gif image and re-encodes it as tga. Animated or multi-image inputs: the first frame/image only. Metadata (EXIF, ICC) is not copied. |
 | `gif-to-tiff` | Built-in (Rust) | Partial | Decodes the gif image and re-encodes it as tiff. Animated or multi-image inputs: the first frame/image only. Metadata (EXIF, ICC) is not copied. |
 | `gif-to-ts` | FFmpeg | Lossy | Converts an animated GIF into a ts video (H.264 video + AAC audio). |
-| `gif-to-webm` | FFmpeg | Lossy | Converts an animated GIF into a webm video (VP9 video + Opus audio). |
+| `gif-to-webm` | FFmpeg | Lossy | Converts an animated GIF into a webm video (VP9 video (AV1 where the FFmpeg build has no VP9) + Opus audio). |
 | `gif-to-webp` | Built-in (Rust) | Partial | Decodes the gif image and re-encodes it as webp. Animated or multi-image inputs: the first frame/image only. WebP output is lossless. Metadata (EXIF, ICC) is not copied. |
 | `hdr-to-avif` | Built-in (Rust) | Lossy | Decodes the hdr image and re-encodes it as avif. Metadata (EXIF, ICC) is not copied. |
 | `hdr-to-bmp` | Built-in (Rust) | Lossy | Decodes the hdr image and re-encodes it as bmp. Metadata (EXIF, ICC) is not copied. |
@@ -405,7 +405,7 @@ A route is usable only when its engine is present. **Built-in** routes are compi
 | `avi-to-png` | FFmpeg | Partial | Extracts a single frame as png (default: the first frame). |
 | `avi-to-ts` | FFmpeg | Lossy | Re-encodes video into ts (H.264 video + AAC audio). First video stream and all audio streams are kept; subtitles and attachments are not. |
 | `avi-to-wav` | FFmpeg | Partial | Extracts the first audio track and encodes it as wav (16-bit PCM). |
-| `avi-to-webm` | FFmpeg | Lossy | Re-encodes video into webm (VP9 video + Opus audio). First video stream and all audio streams are kept; subtitles and attachments are not. |
+| `avi-to-webm` | FFmpeg | Lossy | Re-encodes video into webm (VP9 video (AV1 where the FFmpeg build has no VP9) + Opus audio). First video stream and all audio streams are kept; subtitles and attachments are not. |
 | `mkv-to-aac` | FFmpeg | Partial | Extracts the first audio track and encodes it as aac (AAC in ADTS). |
 | `mkv-to-aiff` | FFmpeg | Partial | Extracts the first audio track and encodes it as aiff (16-bit PCM). |
 | `mkv-to-avi` | FFmpeg | Lossy | Re-encodes video into avi (MPEG-4 Part 2 video + MP3 audio). First video stream and all audio streams are kept; subtitles and attachments are not. |
@@ -422,7 +422,7 @@ A route is usable only when its engine is present. **Built-in** routes are compi
 | `mkv-to-png` | FFmpeg | Partial | Extracts a single frame as png (default: the first frame). |
 | `mkv-to-ts` | FFmpeg | Lossy | Re-encodes video into ts (H.264 video + AAC audio). First video stream and all audio streams are kept; subtitles and attachments are not. |
 | `mkv-to-wav` | FFmpeg | Partial | Extracts the first audio track and encodes it as wav (16-bit PCM). |
-| `mkv-to-webm` | FFmpeg | Lossy | Re-encodes video into webm (VP9 video + Opus audio). First video stream and all audio streams are kept; subtitles and attachments are not. |
+| `mkv-to-webm` | FFmpeg | Lossy | Re-encodes video into webm (VP9 video (AV1 where the FFmpeg build has no VP9) + Opus audio). First video stream and all audio streams are kept; subtitles and attachments are not. |
 | `mov-to-aac` | FFmpeg | Partial | Extracts the first audio track and encodes it as aac (AAC in ADTS). |
 | `mov-to-aiff` | FFmpeg | Partial | Extracts the first audio track and encodes it as aiff (16-bit PCM). |
 | `mov-to-avi` | FFmpeg | Lossy | Re-encodes video into avi (MPEG-4 Part 2 video + MP3 audio). First video stream and all audio streams are kept; subtitles and attachments are not. |
@@ -439,7 +439,7 @@ A route is usable only when its engine is present. **Built-in** routes are compi
 | `mov-to-png` | FFmpeg | Partial | Extracts a single frame as png (default: the first frame). |
 | `mov-to-ts` | FFmpeg | Lossy | Re-encodes video into ts (H.264 video + AAC audio). First video stream and all audio streams are kept; subtitles and attachments are not. |
 | `mov-to-wav` | FFmpeg | Partial | Extracts the first audio track and encodes it as wav (16-bit PCM). |
-| `mov-to-webm` | FFmpeg | Lossy | Re-encodes video into webm (VP9 video + Opus audio). First video stream and all audio streams are kept; subtitles and attachments are not. |
+| `mov-to-webm` | FFmpeg | Lossy | Re-encodes video into webm (VP9 video (AV1 where the FFmpeg build has no VP9) + Opus audio). First video stream and all audio streams are kept; subtitles and attachments are not. |
 | `mp4-to-aac` | FFmpeg | Partial | Extracts the first audio track and encodes it as aac (AAC in ADTS). |
 | `mp4-to-aiff` | FFmpeg | Partial | Extracts the first audio track and encodes it as aiff (16-bit PCM). |
 | `mp4-to-avi` | FFmpeg | Lossy | Re-encodes video into avi (MPEG-4 Part 2 video + MP3 audio). First video stream and all audio streams are kept; subtitles and attachments are not. |
@@ -456,7 +456,7 @@ A route is usable only when its engine is present. **Built-in** routes are compi
 | `mp4-to-png` | FFmpeg | Partial | Extracts a single frame as png (default: the first frame). |
 | `mp4-to-ts` | FFmpeg | Lossy | Re-encodes video into ts (H.264 video + AAC audio). First video stream and all audio streams are kept; subtitles and attachments are not. |
 | `mp4-to-wav` | FFmpeg | Partial | Extracts the first audio track and encodes it as wav (16-bit PCM). |
-| `mp4-to-webm` | FFmpeg | Lossy | Re-encodes video into webm (VP9 video + Opus audio). First video stream and all audio streams are kept; subtitles and attachments are not. |
+| `mp4-to-webm` | FFmpeg | Lossy | Re-encodes video into webm (VP9 video (AV1 where the FFmpeg build has no VP9) + Opus audio). First video stream and all audio streams are kept; subtitles and attachments are not. |
 | `mpeg-to-aac` | FFmpeg | Partial | Extracts the first audio track and encodes it as aac (AAC in ADTS). |
 | `mpeg-to-aiff` | FFmpeg | Partial | Extracts the first audio track and encodes it as aiff (16-bit PCM). |
 | `mpeg-to-avi` | FFmpeg | Lossy | Re-encodes video into avi (MPEG-4 Part 2 video + MP3 audio). First video stream and all audio streams are kept; subtitles and attachments are not. |
@@ -473,7 +473,7 @@ A route is usable only when its engine is present. **Built-in** routes are compi
 | `mpeg-to-png` | FFmpeg | Partial | Extracts a single frame as png (default: the first frame). |
 | `mpeg-to-ts` | FFmpeg | Lossy | Re-encodes video into ts (H.264 video + AAC audio). First video stream and all audio streams are kept; subtitles and attachments are not. |
 | `mpeg-to-wav` | FFmpeg | Partial | Extracts the first audio track and encodes it as wav (16-bit PCM). |
-| `mpeg-to-webm` | FFmpeg | Lossy | Re-encodes video into webm (VP9 video + Opus audio). First video stream and all audio streams are kept; subtitles and attachments are not. |
+| `mpeg-to-webm` | FFmpeg | Lossy | Re-encodes video into webm (VP9 video (AV1 where the FFmpeg build has no VP9) + Opus audio). First video stream and all audio streams are kept; subtitles and attachments are not. |
 | `ts-to-aac` | FFmpeg | Partial | Extracts the first audio track and encodes it as aac (AAC in ADTS). |
 | `ts-to-aiff` | FFmpeg | Partial | Extracts the first audio track and encodes it as aiff (16-bit PCM). |
 | `ts-to-avi` | FFmpeg | Lossy | Re-encodes video into avi (MPEG-4 Part 2 video + MP3 audio). First video stream and all audio streams are kept; subtitles and attachments are not. |
@@ -490,7 +490,7 @@ A route is usable only when its engine is present. **Built-in** routes are compi
 | `ts-to-opus` | FFmpeg | Partial | Extracts the first audio track and encodes it as opus (Opus in Ogg). |
 | `ts-to-png` | FFmpeg | Partial | Extracts a single frame as png (default: the first frame). |
 | `ts-to-wav` | FFmpeg | Partial | Extracts the first audio track and encodes it as wav (16-bit PCM). |
-| `ts-to-webm` | FFmpeg | Lossy | Re-encodes video into webm (VP9 video + Opus audio). First video stream and all audio streams are kept; subtitles and attachments are not. |
+| `ts-to-webm` | FFmpeg | Lossy | Re-encodes video into webm (VP9 video (AV1 where the FFmpeg build has no VP9) + Opus audio). First video stream and all audio streams are kept; subtitles and attachments are not. |
 | `webm-to-aac` | FFmpeg | Partial | Extracts the first audio track and encodes it as aac (AAC in ADTS). |
 | `webm-to-aiff` | FFmpeg | Partial | Extracts the first audio track and encodes it as aiff (16-bit PCM). |
 | `webm-to-avi` | FFmpeg | Lossy | Re-encodes video into avi (MPEG-4 Part 2 video + MP3 audio). First video stream and all audio streams are kept; subtitles and attachments are not. |

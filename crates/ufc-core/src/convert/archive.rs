@@ -584,8 +584,18 @@ impl Writer {
                     e.windows_attributes =
                         0x8000 | ((mode & 0o7777) << 16) | if m.is_dir { 0x10 } else { 0x20 };
                 }
-                let r: Option<&mut dyn Read> = if m.is_dir { None } else { Some(data) };
-                w.push_archive_entry(e, r).map_err(map_7z)?;
+                // Keep the source's own read error: the 7z writer wraps it
+                // in an opaque I/O error, which must not read as internal.
+                let mut src = CaptureErr {
+                    inner: data,
+                    err: None,
+                };
+                let r: Option<&mut dyn Read> = if m.is_dir { None } else { Some(&mut src) };
+                let pushed = w.push_archive_entry(e, r);
+                if let Some(e) = src.err.take() {
+                    return Err(map_io(e));
+                }
+                pushed.map_err(map_7z)?;
             }
         }
         Ok(())
@@ -610,6 +620,22 @@ impl Writer {
             }
         }
         Ok(())
+    }
+}
+
+/// Passes reads through and remembers the first error.
+struct CaptureErr<'a> {
+    inner: &'a mut dyn Read,
+    err: Option<std::io::Error>,
+}
+
+impl Read for CaptureErr<'_> {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        self.inner.read(buf).map_err(|e| {
+            let copy = std::io::Error::new(e.kind(), e.to_string());
+            self.err.get_or_insert(e);
+            copy
+        })
     }
 }
 

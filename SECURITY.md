@@ -67,6 +67,20 @@ mode never relaxes them, nor any other check.
 - unknown input;
 - tampered experimental containers (a checksum mismatch is rejected).
 
+`crates/ufc-core/tests/fuzz.rs` mutation-fuzzes every in-process route: each
+route's fixture is mutated (bit flips, boundary values, truncation,
+duplication, splicing with other fixtures) and converted under tight limits.
+A case fails on a panic, an internal (untyped) error, a time-out, a partial
+file or a modified input. CI runs 12 mutants per route on every platform;
+before release, 4 seeds × 200 mutants × 340 routes (272,000 cases) ran with
+no failures (`UFC_FUZZ_SEED`, `UFC_FUZZ_ITERS`). That campaign found one bug,
+a corrupt ZIP entry reported as an internal error during ZIP → 7z, now fixed.
+External engines are separate processes and are not fuzzed by this harness.
+
+As a last line of defence, a panic inside a converter fails only that job
+with an `internal` error; the batch and the app keep running (unit test
+`a_panicking_converter_fails_only_its_job`).
+
 ## Residual risk
 
 - **FFmpeg, Pandoc and LibreOffice are large native programs that parse

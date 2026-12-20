@@ -247,7 +247,20 @@ impl Converter {
         {
             abs.output_dir = Some(p);
         }
-        let outcome = self.run_inner(job, &abs, cancel, emit, &mut res);
+        // A panic in a decoder must fail this job, not take down the batch
+        // worker (which would leave the job "running" forever in the app).
+        // Partial outputs are temp files and are cleaned up by their guards.
+        let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            self.run_inner(job, &abs, cancel, emit, &mut res)
+        }))
+        .unwrap_or_else(|p| {
+            let msg = p
+                .downcast_ref::<String>()
+                .map(String::as_str)
+                .or_else(|| p.downcast_ref::<&str>().copied())
+                .unwrap_or("unknown cause");
+            Err(UfcError::internal(format!("conversion crashed: {msg}")))
+        });
         res.duration_ms = start.elapsed().as_millis() as u64;
         match outcome {
             Ok(state) => res.state = state,
@@ -592,6 +605,47 @@ fn check_free_space(dir: &Path, reserve: u64, input_len: u64) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_panicking_converter_fails_only_its_job() {
+        fn boom(_: &crate::convert::Ctx) -> Result<()> {
+            panic!("decoder bug");
+        }
+        let mut reg = Registry::new();
+        reg.replace_convert("png-to-jpeg", boom);
+        let conv = Converter::new(
+            Arc::new(reg),
+            Config {
+                history_enabled: false,
+                ..Config::default()
+            },
+            Arc::new(crate::engines::Engines::fake(&[])),
+        );
+        let d = tempfile::tempdir().unwrap();
+        let input = d.path().join("a.png");
+        image::RgbImage::new(4, 4).save(&input).unwrap();
+        let spec = JobSpec {
+            input: input.clone(),
+            target: "jpeg".into(),
+            output_dir: Some(d.path().join("out")),
+            ..Default::default()
+        };
+        let r = conv.run_job(1, &spec, &CancelToken::new(), &|_| {});
+        assert_eq!(r.state, JobState::Failed);
+        let e = r.error.expect("error");
+        assert_eq!(e.kind, ErrorKind::Internal);
+        assert!(
+            e.message.contains("conversion crashed: decoder bug"),
+            "{}",
+            e.message
+        );
+        // No output and no partial files; the converter still works afterwards.
+        let left: Vec<_> = std::fs::read_dir(d.path().join("out"))
+            .map(|rd| rd.flatten().map(|e| e.file_name()).collect())
+            .unwrap_or_default();
+        assert!(left.is_empty(), "{left:?}");
+        assert!(input.exists());
+    }
 
     #[test]
     fn sanitize() {

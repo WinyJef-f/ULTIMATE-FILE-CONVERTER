@@ -51,3 +51,18 @@ Windows installers embed the WebView2 offline installer, because the spec requir
 
 ## D-016 (2026-12-20) CI actions pinned to major tags, not SHAs (open item)
 This session cannot resolve action commit SHAs: its GitHub access is scoped to this repository. The workflow uses only first-party `actions/*` at major tags, with `permissions: contents: read`, `persist-credentials: false` and Dependabot for actions. Before the 1.0.0 release, pin each action to a full commit SHA (supply-chain requirement).
+
+## D-017 (2026-12-20) Formatted Markdown/HTML → PDF through ODT
+The planner chose md→txt→pdf (Partial) even with LibreOffice installed, because no chain through a formatted document existed. `odt` is now a planner pivot: Markdown/HTML/RST/LaTeX → PDF goes Pandoc → ODT → LibreOffice → PDF (Lossy, keeps headings, emphasis, tables). Without LibreOffice the text chain remains and is labelled Partial. Alternative rejected: bundling a LaTeX engine for Pandoc's PDF writer (hundreds of MB, more GPL/LPPL components). Tests: `planner::tests::markdown_to_pdf_*`.
+
+## D-018 (2026-12-20) WebM falls back to AV1 when FFmpeg has no VP9
+CI found that the pinned Windows arm64 FFmpeg (BtbN build in imageio-ffmpeg 0.8.2) is configured with `--disable-libvpx --disable-libaom`, so all seven WebM routes failed there. WebM now tries libvpx-vp9 → libvpx (VP8) → libsvtav1 → librav1e and warns when it is not VP9. AV1/Opus in WebM is a standard WebM profile. Alternative rejected: dropping WebM on that platform (an advertised route would vanish) or a separate arm64 FFmpeg source (none pinned/reachable from here). Test: `webm_falls_back_to_av1_without_libvpx` hides the VP8/VP9 encoders and probes the outputs (all seven sources).
+
+## D-019 (2026-12-20) Stable-toolchain mutation fuzzing instead of cargo-fuzz
+cargo-fuzz/libFuzzer needs nightly; the project builds on stable only. `tests/fuzz.rs` is a deterministic mutation fuzzer over every in-process route that runs in the normal test suite (12 mutants/route in CI) and can run long campaigns via `UFC_FUZZ_ITERS`/`UFC_FUZZ_SEED`. It is not coverage-guided; coverage-guided fuzzing of the parsers remains a post-1.0 improvement. Also: `run_job` now catches panics so one crashing decoder cannot stall a batch.
+
+## D-020 (2026-12-20) LF line endings in the repository
+Windows CI checked out generated docs with CRLF and the freshness tests failed. `.gitattributes` pins `eol=lf` for text and marks binaries; the freshness tests also ignore CR so a local `autocrlf` checkout cannot fail them.
+
+## D-021 (2026-12-20) PDF → images as a File Tool, not a route
+Multi-page PDF → PNG/JPEG produces one file per page, which does not fit the one-input/one-output route model. It is a File Tool (`ufc tool pdf-images`, desktop File Tools) with page ranges and 36–600 DPI, rendered by hayro under the pixel limit. The single-output `pdf-to-png`/`pdf-to-jpeg` routes keep rendering one chosen page (default page 1).

@@ -26,6 +26,10 @@ lists the limits that cut across routes. Family-level gaps (HEIF, RAW, RAR,
 - **Animated GIF/WebP → still formats keep the first frame.** GIF → WebP is a still image too.
 - **WebP output is always lossless** (larger files than lossy WebP).
   **WebM output drops transparency** (VP9 in yuv420p).
+- **On Windows on Arm, WebM video is AV1, not VP9.** The bundled FFmpeg
+  build for that platform has no VP9 encoder, so UFC encodes AV1 (SVT-AV1)
+  in WebM and says so in the job's warnings. Current browsers and VLC play
+  it; some older devices only play VP9.
 - **HDR/EXR → 8-bit clips without tone mapping.** Very bright areas become white.
 - **MP3 below 32 kHz is limited to 160 kbit/s.** The job warns when a higher
   bitrate was requested. Choose a 44.1 or 48 kHz sample rate for higher bitrates.
@@ -44,8 +48,10 @@ lists the limits that cut across routes. Family-level gaps (HEIF, RAW, RAR,
   - Linux x86_64 in development: the full route suite, the `.deb` installed
     and uninstalled, and the GUI driven on Xvfb.
   - Linux arm64 in CI: the full route suite with the bundled engines.
-  - Windows and macOS: covered by CI jobs. Their results are recorded in
-    `agent/STATE.md` once observed; until then, treat them as untested.
+  - Windows (x64, arm64) and macOS (Apple Silicon, Intel): the full test
+    suite, including every route with the bundled FFmpeg and Pandoc, passes in
+    CI (LibreOffice routes are skipped there). Installers and the GUI on these
+    systems have only been built and smoke-tested in CI, not used by a person.
 - **Windows 11 shows the context-menu entry under "Show more options".**
 - **Windows on Arm runs the x64 Pandoc under emulation.** There is no native arm64 Pandoc build.
 - **The macOS Quick Action** may need enabling once in System Settings.

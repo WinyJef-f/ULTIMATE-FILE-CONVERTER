@@ -160,7 +160,7 @@ def main() -> int:
             print(f"{label:<42} median {statistics.median(times):7.2f} s  {status}")
         cpu = next((l.split(":", 1)[1].strip() for l in open("/proc/cpuinfo") if l.startswith("model name")), platform.processor()) if Path("/proc/cpuinfo").exists() else platform.processor()
         mem = os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / 2**30 if hasattr(os, "sysconf") else 0
-        eng = {e["engine"]: (e.get("version") or "")[:40] for e in doctor["engines"]}
+        eng = {e["engine"]: " ".join((e.get("version") or "").split()[:3]) for e in doctor["engines"]}
         mb = lambda n: f"{n / 1e6:.1f} MB"
         lines = [
             "# Benchmarks\n",

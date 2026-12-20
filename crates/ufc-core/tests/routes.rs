@@ -183,3 +183,105 @@ fn every_route_converts_its_fixture() {
     }
     assert!(bad.is_empty(), "{} route(s) failed", bad.len());
 }
+
+/// FFmpeg builds without libvpx (the pinned Windows ARM64 build) must still
+/// produce WebM, as AV1, and say so. Simulated by hiding the VP8/VP9 encoders.
+#[test]
+fn webm_falls_back_to_av1_without_libvpx() {
+    let engines = Engines::discover(&EngineSearch::standard(
+        std::env::var_os("UFC_ENGINE_DIR").map(Into::into),
+        true,
+    ));
+    let Some(ffmpeg) = engines
+        .path(ufc_core::engines::EngineKind::Ffmpeg)
+        .map(Path::to_path_buf)
+    else {
+        assert!(
+            std::env::var("UFC_REQUIRE_ENGINES")
+                .unwrap_or_default()
+                .to_lowercase()
+                .contains("ffmpeg"),
+            "FFmpeg required but not found"
+        );
+        eprintln!("skipped: FFmpeg not installed");
+        return;
+    };
+    for (hide, want) in [
+        (&["libvpx-vp9", "libvpx"][..], "av1"),
+        (&["libvpx-vp9", "libvpx", "libsvtav1"][..], "av1"),
+        (&["libvpx-vp9"][..], "vp8"),
+    ] {
+        let e = Engines::discover(&EngineSearch::standard(
+            std::env::var_os("UFC_ENGINE_DIR").map(Into::into),
+            true,
+        ))
+        .without_ffmpeg_encoders(hide);
+        let enc = ["libsvtav1", "librav1e", "libvpx"]
+            .into_iter()
+            .find(|n| !hide.contains(n) && e.has_ffmpeg_encoder(n));
+        if enc.is_none() {
+            eprintln!("skipped {hide:?}: this FFmpeg has no fallback encoder");
+            continue;
+        }
+        let conv = Converter::new(
+            Arc::new(Registry::new()),
+            Config {
+                history_enabled: false,
+                ..Config::default()
+            },
+            Arc::new(e),
+        );
+        // Every WebM source for the first (SVT-AV1) case; mp4 for the others.
+        let sources: Vec<PathBuf> = if hide.len() == 2 {
+            let idx = fixture_index();
+            ["mp4", "gif", "avi", "mkv", "mov", "mpeg", "ts"]
+                .iter()
+                .map(|f| idx[*f].clone())
+                .collect()
+        } else {
+            vec![fixtures_dir().join("mp4.mp4")]
+        };
+        for input in sources {
+            let out = tempfile::tempdir().unwrap();
+            let r = conv.run_job(
+                1,
+                &JobSpec {
+                    input: input.clone(),
+                    target: "webm".into(),
+                    output_dir: Some(out.path().into()),
+                    ..Default::default()
+                },
+                &CancelToken::new(),
+                &|_| {},
+            );
+            assert_eq!(
+                r.state,
+                JobState::Completed,
+                "{hide:?} {}: {:?}",
+                input.display(),
+                r.error
+            );
+            let codec = if want == "av1" { "AV1" } else { "VP8" };
+            assert!(
+                r.warnings
+                    .iter()
+                    .any(|w| w.contains(&format!("video encoded as {codec}"))),
+                "{hide:?}: {:?}",
+                r.warnings
+            );
+            let probe = std::process::Command::new(&ffmpeg)
+                .args(["-hide_banner", "-i"])
+                .arg(r.output.as_ref().unwrap())
+                .output()
+                .unwrap();
+            let info = String::from_utf8_lossy(&probe.stderr);
+            assert!(info.contains("Input #0, matroska,webm"), "{info}");
+            assert!(info.contains(&format!("Video: {want}")), "{hide:?}: {info}");
+            // GIF has no audio track; every other fixture does.
+            assert!(
+                input.extension().unwrap() == "gif" || info.contains("Audio: opus"),
+                "{info}"
+            );
+        }
+    }
+}
