@@ -113,7 +113,6 @@ export interface Config {
   history_enabled: boolean;
   theme: Theme;
   advanced_mode: boolean;
-  update_check_enabled: boolean;
   shell_integration_enabled: boolean;
   allow_system_engines: boolean;
   engine_dir: string | null;

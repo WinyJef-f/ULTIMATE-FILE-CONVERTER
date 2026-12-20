@@ -231,7 +231,7 @@ enum ConfigCmd {
         #[command(subcommand)]
         action: RoutesCmd,
     },
-    /// Set a value: output-dir, collision, concurrency, history, theme, advanced, update-check, system-engines.
+    /// Set a value: output-dir, collision, concurrency, history, theme, advanced, system-engines.
     Set { key: String, value: String },
 }
 
@@ -767,7 +767,6 @@ fn cmd_config(mut app: App, action: ConfigCmd) -> Result<ExitCode> {
                 }
                 "history" => c.history_enabled = b(&value)?,
                 "advanced" => c.advanced_mode = b(&value)?,
-                "update-check" => c.update_check_enabled = b(&value)?,
                 "system-engines" => c.allow_system_engines = b(&value)?,
                 "theme" => {
                     c.theme = match value.as_str() {

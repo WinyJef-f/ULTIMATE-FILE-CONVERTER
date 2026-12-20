@@ -97,8 +97,6 @@ pub struct Config {
     pub theme: Theme,
     /// Simple mode hides advanced options.
     pub advanced_mode: bool,
-    /// Optional update check against GitHub releases. OFF by default (no network otherwise).
-    pub update_check_enabled: bool,
     pub shell_integration_enabled: bool,
     /// Allow engines found on the system PATH when no bundled engine exists.
     pub allow_system_engines: bool,
@@ -119,7 +117,6 @@ impl Default for Config {
             history_enabled: true,
             theme: Theme::System,
             advanced_mode: false,
-            update_check_enabled: false,
             shell_integration_enabled: false,
             allow_system_engines: true,
             engine_dir: None,
@@ -269,7 +266,6 @@ mod tests {
     fn defaults_are_safe() {
         let c = Config::default();
         assert!(!c.experimental_enabled);
-        assert!(!c.update_check_enabled);
         assert_eq!(c.collision, Collision::Rename);
     }
 

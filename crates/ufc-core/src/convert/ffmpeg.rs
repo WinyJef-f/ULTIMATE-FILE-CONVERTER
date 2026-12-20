@@ -642,13 +642,22 @@ fn convert_video(ctx: &Ctx) -> Result<()> {
         job.extend(["-c", "copy"]);
     } else {
         let codec = video_codec_args(ctx, to)?;
+        // SVT-AV1 before 2.0 refuses frames under 64 px on either side:
+        // scale tiny sources up (aspect kept; a no-op from 64 px up).
+        let min64 = if codec.iter().any(|a| a == "libsvtav1") {
+            "scale='ceil(iw*max(1,64/min(iw,ih))/2)*2':'ceil(ih*max(1,64/min(iw,ih))/2)*2':flags=lanczos,"
+        } else {
+            ""
+        };
         job.extend(codec);
         // Even dimensions are required by yuv420p encoders; optional downscale.
         let mh = ctx.opt_i64("max_height");
         let vf = if mh > 0 {
-            format!("scale=-2:'min({mh},ih)':flags=lanczos,scale=trunc(iw/2)*2:trunc(ih/2)*2")
+            format!(
+                "{min64}scale=-2:'min({mh},ih)':flags=lanczos,scale=trunc(iw/2)*2:trunc(ih/2)*2"
+            )
         } else {
-            "scale=trunc(iw/2)*2:trunc(ih/2)*2".into()
+            format!("{min64}scale=trunc(iw/2)*2:trunc(ih/2)*2")
         };
         job.extend(["-vf", vf.as_str()]);
     }
