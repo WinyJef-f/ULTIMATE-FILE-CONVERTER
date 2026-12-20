@@ -14,6 +14,8 @@ use ufc_core::engines::{EngineSearch, Engines};
 use ufc_core::history::History;
 use ufc_core::{CancelToken, Converter, JobSpec, Registry, UfcError, tools};
 
+mod shell;
+
 struct AppState {
     config_path: PathBuf,
     config: RwLock<Config>,
@@ -546,15 +548,68 @@ fn files_from_args(args: &[String], cwd: &Path) -> Vec<PathBuf> {
         .collect()
 }
 
+#[tauri::command]
+fn shell_integration_status() -> Vec<shell::Integration> {
+    shell::status()
+}
+
+#[tauri::command]
+fn shell_integration_set(enabled: bool) -> CmdResult<Vec<shell::Integration>> {
+    let r = if enabled {
+        shell::install()
+    } else {
+        shell::uninstall()
+    };
+    r.map_err(|e| CmdError {
+        kind: "io",
+        message: format!("shell integration: {e}"),
+    })?;
+    Ok(shell::status())
+}
+
+/// Installer / maintenance flags handled before any window is created.
+/// Returns an exit code when the process should end here.
+fn maintenance_flags(args: &[String]) -> Option<i32> {
+    let report = |r: std::io::Result<Vec<PathBuf>>, verb: &str| match r {
+        Ok(paths) => {
+            for p in paths {
+                println!("{verb} {}", p.display());
+            }
+            0
+        }
+        Err(e) => {
+            eprintln!("shell integration failed: {e}");
+            10
+        }
+    };
+    if args.iter().any(|a| a == "--install-shell-integration") {
+        return Some(report(shell::install(), "registered"));
+    }
+    if args.iter().any(|a| a == "--uninstall-shell-integration") {
+        return Some(report(shell::uninstall(), "removed"));
+    }
+    if args.iter().any(|a| a == "--shell-integration-status") {
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&shell::status()).unwrap_or_default()
+        );
+        return Some(0);
+    }
+    None
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let initial: Vec<String> = std::env::args().collect();
+    if let Some(code) = maintenance_flags(&initial) {
+        std::process::exit(code);
+    }
     let config_path = Config::default_path().unwrap_or_else(|_| PathBuf::from("ufc-config.toml"));
     let config = Config::load_or_default(&config_path).unwrap_or_default();
     if let Ok(h) = History::open_default() {
         let _ = h.recover_interrupted();
     }
     let cwd = std::env::current_dir().unwrap_or_default();
-    let initial: Vec<String> = std::env::args().collect();
     let state = AppState {
         engines: RwLock::new(discover(&config)),
         config_path,
@@ -606,7 +661,29 @@ pub fn run() {
             history_clear,
             run_tool,
             take_pending_files,
+            shell_integration_status,
+            shell_integration_set,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running Ultimate File Converter");
+        .build(tauri::generate_context!())
+        .expect("error while starting Ultimate File Converter")
+        .run(|_app, _event| {
+            // macOS delivers Finder "Open With", drag onto the Dock icon and
+            // the Quick Action (`open -a`) as an open-documents event, not argv.
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Opened { urls } = _event {
+                let files: Vec<PathBuf> = urls
+                    .iter()
+                    .filter_map(|u| u.to_file_path().ok())
+                    .filter(|p| p.exists())
+                    .collect();
+                if !files.is_empty() {
+                    _app.state::<AppState>()
+                        .pending_files
+                        .lock()
+                        .unwrap()
+                        .extend(files);
+                    let _ = _app.emit("files-opened", ());
+                }
+            }
+        });
 }

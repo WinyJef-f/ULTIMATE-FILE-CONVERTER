@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ultimate File Converter: context-menu verb for the MSI (HKMU: machine-wide for a per-machine install, per-user otherwise) (Tauri
+     bundle.windows.wix.fragmentPaths / componentRefs). Removed with the product. -->
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Fragment>
+    <DirectoryRef Id="TARGETDIR">
+      <Component Id="UfcShellVerb" Guid="5E0C3B57-6F0A-4C8E-9C31-2B7E7D1C4A90">
+        <RegistryKey Root="HKMU" Key="Software\Classes\*\shell\UltimateFileConverter">
+          <RegistryValue Name="MUIVerb" Type="string" Value="Convert with Ultimate File Converter" KeyPath="yes" />
+          <RegistryValue Name="Icon" Type="string" Value="&quot;[INSTALLDIR]ultimate-file-converter.exe&quot;,0" />
+          <RegistryValue Name="MultiSelectModel" Type="string" Value="Player" />
+          <RegistryKey Key="command">
+            <RegistryValue Type="string" Value="&quot;[INSTALLDIR]ultimate-file-converter.exe&quot; &quot;%1&quot;" />
+          </RegistryKey>
+        </RegistryKey>
+      </Component>
+    </DirectoryRef>
+  </Fragment>
+</Wix>

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
-import { api, errorText, type Collision, type RouteInfo, type Theme } from "../api";
+import { api, errorText, type Collision, type RouteInfo, type ShellIntegration, type Theme } from "../api";
 import { useStore } from "../App";
 
 export function SettingsView() {
@@ -9,6 +9,22 @@ export function SettingsView() {
   const [q, setQ] = useState("");
   const [onlyExp, setOnlyExp] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [shell, setShell] = useState<ShellIntegration[] | null>(null);
+  const [shellBusy, setShellBusy] = useState(false);
+  useEffect(() => {
+    api.shellStatus().then(setShell).catch(() => setShell([]));
+  }, []);
+  const setShellEnabled = async (enabled: boolean) => {
+    setShellBusy(true);
+    try {
+      setShell(await api.shellSet(enabled));
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setShellBusy(false);
+    }
+  };
+  const shellInstalled = !!shell?.some((i) => i.installed);
 
   const loadRoutes = () => api.listRoutes().then(setRoutes);
   useEffect(() => {
@@ -214,9 +230,30 @@ export function SettingsView() {
         <fieldset className="card wide">
           <legend>Shell integration</legend>
           <p className="muted small">
-            “Convert with Ultimate File Converter” in your file manager’s context menu is installed by the installer (Windows, macOS) or with <code>ultimate-file-converter --install-shell-integration</code> on
-            Linux, and removed by the uninstaller or <code>--uninstall-shell-integration</code>. It only opens the selected files in this window.
+            Adds “Convert with Ultimate File Converter” to your file manager’s context menu for your user account only. It just opens the selected files in this window. The command-line
+            equivalents are <code>--install-shell-integration</code> and <code>--uninstall-shell-integration</code>.
           </p>
+          {shell && shell.length === 0 && <p className="small">Not available on this platform.</p>}
+          {shell && shell.length > 0 && (
+            <>
+              <ul className="small plain" aria-label="Context menu registration">
+                {shell.map((i) => (
+                  <li key={i.id}>
+                    <strong>{i.name}</strong>: {i.installed ? "registered" : "not registered"}
+                    {!i.detected && <span className="muted"> (file manager not detected)</span>}
+                  </li>
+                ))}
+              </ul>
+              <div className="row">
+                <button type="button" disabled={shellBusy || (shellInstalled && shell.every((i) => i.installed))} onClick={() => setShellEnabled(true)}>
+                  {shellInstalled ? "Repair registration" : "Add to context menu"}
+                </button>
+                <button type="button" disabled={shellBusy || !shellInstalled} onClick={() => setShellEnabled(false)}>
+                  Remove from context menu
+                </button>
+              </div>
+            </>
+          )}
         </fieldset>
 
         <fieldset className="card wide">

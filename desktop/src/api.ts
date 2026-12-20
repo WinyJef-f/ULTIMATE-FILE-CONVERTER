@@ -191,6 +191,14 @@ export interface ToolResult {
   error?: UfcError;
 }
 
+export interface ShellIntegration {
+  id: string;
+  name: string;
+  detected: boolean;
+  installed: boolean;
+  location: string | null;
+}
+
 export const api = {
   appInfo: () => invoke<AppInfo>("app_info"),
   getConfig: () => invoke<Config>("get_config"),
@@ -208,6 +216,8 @@ export const api = {
   historyClear: () => invoke<void>("history_clear"),
   runTool: (request: ToolRequest) => invoke<ToolResult[]>("run_tool", { request }),
   takePendingFiles: () => invoke<string[]>("take_pending_files"),
+  shellStatus: () => invoke<ShellIntegration[]>("shell_integration_status"),
+  shellSet: (enabled: boolean) => invoke<ShellIntegration[]>("shell_integration_set", { enabled }),
 };
 
 export function onJobEvent(f: (e: JobEvent) => void): Promise<UnlistenFn> {

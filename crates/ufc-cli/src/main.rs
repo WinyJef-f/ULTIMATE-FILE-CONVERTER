@@ -10,7 +10,7 @@ use std::process::ExitCode;
 use std::sync::Arc;
 use ufc_core::config::{Collision, Config};
 use ufc_core::engines::{EngineSearch, Engines};
-use ufc_core::format::{self, Category};
+use ufc_core::format;
 use ufc_core::history::History;
 use ufc_core::{CancelToken, Converter, JobSpec, JobState, Registry};
 
@@ -800,7 +800,10 @@ fn cmd_doctor(app: &App, json: bool) -> Result<ExitCode> {
                 "off"
             }
         );
-        println!("routes: {usable} usable of {total}");
+        println!(
+            "routes: {} usable of {}",
+            report["routes_usable"], report["routes_total"]
+        );
         for s in engines.statuses() {
             println!(
                 "  {:<12} {:<10} {}{}",
