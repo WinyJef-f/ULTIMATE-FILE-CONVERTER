@@ -182,7 +182,9 @@ mod tests {
     fn support_matrix_is_current() {
         let path =
             std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/SUPPORT-MATRIX.md");
-        let committed = std::fs::read_to_string(&path).unwrap_or_default();
+        let committed = std::fs::read_to_string(&path)
+            .unwrap_or_default()
+            .replace("\r\n", "\n");
         assert!(
             committed == super::render(&ufc_core::Registry::new()),
             "docs/SUPPORT-MATRIX.md is stale: run `cargo run -p ufc-cli -- gen-docs --out docs/SUPPORT-MATRIX.md`"
@@ -193,7 +195,9 @@ mod tests {
     fn desktop_entry_is_current() {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../desktop/src-tauri/linux/ultimate-file-converter.desktop.hbs");
-        let committed = std::fs::read_to_string(&path).unwrap_or_default();
+        let committed = std::fs::read_to_string(&path)
+            .unwrap_or_default()
+            .replace("\r\n", "\n");
         assert!(
             committed == super::render_desktop_entry(&ufc_core::Registry::new()),
             "{} is stale: run `cargo run -p ufc-cli -- gen-docs --out docs/SUPPORT-MATRIX.md`",

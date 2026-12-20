@@ -85,7 +85,7 @@ def rust_components() -> list[dict]:
         if t and p.get("repository"):
             by_repo.setdefault(p["repository"].rstrip("/"), (p["name"], t))
     comps = []
-    for pid in seen:
+    for pid in sorted(seen):
         p = pkgs[pid]
         if p["name"] in SHIPPED:
             continue
@@ -220,28 +220,24 @@ def main() -> int:
     args = ap.parse_args()
     version = tomllib.loads((ROOT / "Cargo.toml").read_text())["workspace"]["package"]["version"]
     comps = rust_components() + npm_components() + bundled_components()
-    problems = []
-    for c in comps:
-        if c.get("engine"):
-            continue
-        if not spdx_ok(c["licence"]):
-            problems.append(f"{c['kind']} {c['name']} {c['version']}: licence '{c['licence']}' not in the allow-list")
-        if not c["texts"]:
-            problems.append(f"{c['kind']} {c['name']} {c['version']}: no licence file found")
     # Packages that publish only an SPDX id: fall back to the standard text we
     # ship for that licence, so every component still has a text.
     # Only licences whose text carries no project-specific copyright line.
     std = {"MIT": "licenses/MIT.txt", "Apache-2.0": "licenses/Apache-2.0.txt", "MPL-2.0": "licenses/MPL-2.0.txt"}
     still = []
-    for p in problems:
-        if p.endswith("no licence file found"):
-            name = p.split(" ")[1]
-            c = next(c for c in comps if c["name"] == name)
-            alt = next((std[x] for x in re.split(r"\s+OR\s+|/", c["licence"]) if x in std), None)
+    for c in comps:
+        if c.get("engine"):
+            continue
+        label = f"{c['kind']} {c['name']} {c['version']}"
+        if not spdx_ok(c["licence"]):
+            still.append(f"{label}: licence '{c['licence']}' not in the allow-list")
+        if not c["texts"]:
+            alt = next((std[x] for x in re.split(r"\s+OR\s+|/", c["licence"].strip("() ")) if x in std), None)
             if alt and (ROOT / alt).exists():
-                c["texts"] = [(Path(alt).name + " (standard text; the package ships none)", (ROOT / alt).read_text())]
-                continue
-        still.append(p)
+                c["texts"] = [(Path(alt).name + " (standard text; the package ships none)",
+                               (ROOT / alt).read_text(encoding="utf-8"))]
+            else:
+                still.append(f"{label}: no licence file found")
     if still:
         print("licence problems:\n  " + "\n  ".join(still), file=sys.stderr)
         return 1
@@ -249,6 +245,12 @@ def main() -> int:
     stale = [p for p, text in outputs.items() if not p.exists() or p.read_text(encoding="utf-8") != text]
     if args.check:
         if stale:
+            import difflib
+            for p in stale:
+                old = p.read_text(encoding="utf-8").splitlines() if p.exists() else []
+                diff = list(difflib.unified_diff(old, outputs[p].splitlines(), "committed", "generated", n=1, lineterm=""))
+                print(f"--- {p.name}: first differences", file=sys.stderr)
+                print("\n".join(line[:300] for line in diff[:60]), file=sys.stderr)
             print("out of date: " + ", ".join(p.name for p in stale) + " (run tools/gen-notices.py)", file=sys.stderr)
             return 1
         return 0

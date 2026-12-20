@@ -175,6 +175,33 @@ impl Engines {
         })
     }
 
+    /// Pretend exactly these external engines are installed (planner tests).
+    #[cfg(test)]
+    pub(crate) fn fake(available: &[EngineKind]) -> Self {
+        let mut statuses = vec![EngineStatus {
+            engine: EngineKind::Builtin,
+            available: true,
+            source: Some(EngineSource::Builtin),
+            path: None,
+            version: None,
+            detail: None,
+        }];
+        for kind in EngineKind::EXTERNAL {
+            statuses.push(EngineStatus {
+                engine: kind,
+                available: available.contains(&kind),
+                source: None,
+                path: Some(PathBuf::from(kind.binary_names()[0])),
+                version: None,
+                detail: None,
+            });
+        }
+        Self {
+            statuses,
+            ffmpeg_encoders: Vec::new(),
+        }
+    }
+
     pub fn statuses(&self) -> &[EngineStatus] {
         &self.statuses
     }

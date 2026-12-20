@@ -84,7 +84,7 @@ enum Cmd {
         #[arg(long)]
         json: bool,
     },
-    /// File tools: PDF merge/split, metadata removal, resizing, extraction, checksums.
+    /// File tools: PDF merge/split/to images, metadata removal, resizing, extraction, checksums.
     Tool {
         #[command(subcommand)]
         tool: ToolCmd,
@@ -115,6 +115,21 @@ enum ToolCmd {
         input: PathBuf,
         #[arg(long)]
         pages: Option<String>,
+        #[arg(short = 'o', long = "output-dir")]
+        output_dir: Option<PathBuf>,
+    },
+    /// Render PDF pages to PNG or JPEG images, one file per page.
+    PdfImages {
+        input: PathBuf,
+        /// Page ranges such as "1-3,5,8-" (default: every page).
+        #[arg(long)]
+        pages: Option<String>,
+        /// png (lossless) or jpeg.
+        #[arg(long, default_value = "png")]
+        format: String,
+        /// Resolution, 36–600.
+        #[arg(long, default_value_t = 150)]
+        dpi: u32,
         #[arg(short = 'o', long = "output-dir")]
         output_dir: Option<PathBuf>,
     },
@@ -918,6 +933,23 @@ fn cmd_tool(app: &App, tool: ToolCmd, json: bool) -> Result<ExitCode> {
             let dir = tool_out_dir(app, output_dir, &input);
             let r = tools::pdf_split(&input, &dir, pages.as_deref(), collision, limits, &cancel)
                 .map(|o| json!({"outputs": o, "summary": format!("{} file(s) in {}", o.len(), dir.display())}));
+            record(&input, r);
+        }
+        ToolCmd::PdfImages {
+            input,
+            pages,
+            format,
+            dpi,
+            output_dir,
+        } => {
+            let dir = tool_out_dir(app, output_dir, &input);
+            let opts = tools::PageImages {
+                format: &format,
+                dpi,
+                pages: pages.as_deref(),
+            };
+            let r = tools::pdf_to_images(&input, &dir, &opts, collision, limits, &cancel)
+                .map(|o| json!({"outputs": o, "summary": format!("{} image(s) in {}", o.len(), dir.display())}));
             record(&input, r);
         }
         ToolCmd::StripMetadata {

@@ -57,7 +57,7 @@ jobs:
           - os: ubuntu-24.04-arm
           - os: windows-2025
           - os: windows-11-arm
-          - os: macos-14 # arm64
+          - os: macos-15 # arm64
           - os: macos-15-intel # x86_64
     runs-on: ${{ matrix.os }}
     steps:
@@ -87,7 +87,7 @@ jobs:
         env:
           UFC_ENGINE_DIR: ${{ github.workspace }}/desktop/src-tauri/engines
           UFC_ROUTE_REPORT: ${{ github.workspace }}/route-report.json
-        run: cargo test --workspace --locked
+        run: cargo test --workspace --locked --no-fail-fast
       - name: Route report
         if: always()
         uses: actions/upload-artifact@v4
@@ -107,7 +107,7 @@ jobs:
             bundles: deb,appimage
           - os: windows-2025
             bundles: msi,nsis
-          - os: macos-14
+          - os: macos-15
             bundles: app,dmg
     runs-on: ${{ matrix.os }}
     steps:

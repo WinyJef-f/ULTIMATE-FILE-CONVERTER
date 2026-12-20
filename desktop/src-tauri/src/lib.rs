@@ -430,6 +430,13 @@ enum ToolRequest {
         pages: Option<String>,
         output_dir: PathBuf,
     },
+    PdfImages {
+        input: PathBuf,
+        pages: Option<String>,
+        format: String,
+        dpi: u32,
+        output_dir: PathBuf,
+    },
     StripMetadata {
         inputs: Vec<PathBuf>,
         keep_icc: bool,
@@ -487,6 +494,28 @@ async fn run_tool(state: State<'_, AppState>, request: ToolRequest) -> CmdResult
             } => {
                 let r = tools::pdf_split(&input, &output_dir, pages.as_deref(), col, l, &cancel)
                     .map(|o| json!({"outputs": o}));
+                out.push(tool_result(&input, r));
+            }
+            ToolRequest::PdfImages {
+                input,
+                pages,
+                format,
+                dpi,
+                output_dir,
+            } => {
+                let r = tools::pdf_to_images(
+                    &input,
+                    &output_dir,
+                    &tools::PageImages {
+                        format: &format,
+                        dpi,
+                        pages: pages.as_deref(),
+                    },
+                    col,
+                    l,
+                    &cancel,
+                )
+                .map(|o| json!({"outputs": o}));
                 out.push(tool_result(&input, r));
             }
             ToolRequest::StripMetadata {

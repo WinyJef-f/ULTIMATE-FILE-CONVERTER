@@ -227,3 +227,121 @@ fn extract_refuses_slip_and_cleans_up() {
     .unwrap();
     assert_eq!(dir2.file_name().unwrap(), "zip (1)");
 }
+
+#[test]
+fn pdf_to_images_renders_each_requested_page() {
+    let t = tempfile::tempdir().unwrap();
+    let merged = t.path().join("two.pdf");
+    tools::pdf_merge(
+        &[fixture("pdf.pdf"), fixture("pdf.pdf")],
+        &merged,
+        &Limits::default(),
+        &CancelToken::new(),
+    )
+    .unwrap();
+    let (l, c) = (Limits::default(), CancelToken::new());
+    let all = tools::pdf_to_images(
+        &merged,
+        &t.path().join("png"),
+        &tools::PageImages {
+            format: "png",
+            dpi: 72,
+            pages: None,
+        },
+        Collision::Rename,
+        &l,
+        &c,
+    )
+    .unwrap();
+    assert_eq!(all.len(), 2);
+    assert!(all[0].ends_with("png/two-p1.png") && all[1].ends_with("png/two-p2.png"));
+    let (w, h) = image::image_dimensions(&all[0]).unwrap();
+    // 72 DPI renders at the page's size in points (A4/Letter-class pages).
+    assert!(
+        (500..=700).contains(&w) && (700..=900).contains(&h),
+        "{w}x{h}"
+    );
+    // Doubling the DPI doubles the pixel size.
+    let hi = tools::pdf_to_images(
+        &merged,
+        &t.path().join("hi"),
+        &tools::PageImages {
+            format: "jpeg",
+            dpi: 144,
+            pages: Some("2"),
+        },
+        Collision::Rename,
+        &l,
+        &c,
+    )
+    .unwrap();
+    assert_eq!(hi.len(), 1);
+    assert!(hi[0].ends_with("hi/two-p2.jpg"));
+    let (w2, h2) = image::image_dimensions(&hi[0]).unwrap();
+    assert!(
+        w2.abs_diff(2 * w) <= 1 && h2.abs_diff(2 * h) <= 1,
+        "{w2}x{h2} vs {w}x{h}"
+    );
+    // Invalid requests are refused with input errors, writing nothing.
+    for (fmt, dpi, pages) in [
+        ("gif", 72, None),
+        ("png", 5000, None),
+        ("png", 72, Some("3")),
+    ] {
+        let e = tools::pdf_to_images(
+            &merged,
+            &t.path().join("bad"),
+            &tools::PageImages {
+                format: fmt,
+                dpi,
+                pages,
+            },
+            Collision::Rename,
+            &l,
+            &c,
+        )
+        .unwrap_err();
+        assert_eq!(e.kind, ErrorKind::InvalidInput, "{fmt} {dpi} {pages:?}");
+    }
+    assert!(
+        !t.path().join("bad").exists()
+            || std::fs::read_dir(t.path().join("bad"))
+                .unwrap()
+                .next()
+                .is_none()
+    );
+    // Pixel limit applies before allocation.
+    let tiny = Limits {
+        max_image_pixels: 1000,
+        ..Limits::default()
+    };
+    let e = tools::pdf_to_images(
+        &merged,
+        &t.path().join("lim"),
+        &tools::PageImages {
+            format: "png",
+            dpi: 72,
+            pages: None,
+        },
+        Collision::Rename,
+        &tiny,
+        &c,
+    )
+    .unwrap_err();
+    assert_eq!(e.kind, ErrorKind::ResourceExhaustion);
+    // Not a PDF.
+    let e = tools::pdf_to_images(
+        &fixture("png.png"),
+        t.path(),
+        &tools::PageImages {
+            format: "png",
+            dpi: 72,
+            pages: None,
+        },
+        Collision::Rename,
+        &l,
+        &c,
+    )
+    .unwrap_err();
+    assert_eq!(e.kind, ErrorKind::InvalidInput);
+}

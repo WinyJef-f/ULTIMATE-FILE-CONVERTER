@@ -179,6 +179,7 @@ export interface JobRequest {
 export type ToolRequest =
   | { tool: "pdf_merge"; inputs: string[]; output: string }
   | { tool: "pdf_split"; input: string; pages: string | null; output_dir: string }
+  | { tool: "pdf_images"; input: string; pages: string | null; format: "png" | "jpeg"; dpi: number; output_dir: string }
   | { tool: "strip_metadata"; inputs: string[]; keep_icc: boolean; output_dir: string }
   | { tool: "resize"; inputs: string[]; max_width: number; max_height: number; output_dir: string }
   | { tool: "extract"; inputs: string[]; output_dir: string }

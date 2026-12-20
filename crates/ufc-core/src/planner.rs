@@ -15,7 +15,10 @@ type Score = (u32, u32, u32, usize, u32);
 pub const MAX_HOPS: usize = 3;
 /// Intermediate formats a chain may pass through. Each is a lossless,
 /// universally readable representation of its family.
-const PIVOTS: &[&str] = &["wav", "png", "txt"];
+/// Intermediate formats a chain may pass through. `odt` lets Pandoc-readable
+/// documents (Markdown, HTML, reST, …) reach LibreOffice's PDF/DOC/RTF export
+/// with their formatting, instead of only through plain text.
+const PIVOTS: &[&str] = &["wav", "png", "txt", "odt"];
 
 #[derive(Debug, Clone, Serialize)]
 pub struct Plan {
@@ -314,5 +317,48 @@ fn make_plan(chain: &[&Route]) -> Plan {
             .iter()
             .fold(Fidelity::Lossless, |a, r| combine(a, r.fidelity)),
         description: describe(chain),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::engines::EngineKind;
+
+    fn plan_with(engines: &[EngineKind], from: &str, to: &str) -> Plan {
+        let reg = Registry::new();
+        let config = Config::default();
+        let eng = Engines::fake(engines);
+        let p = Planner {
+            registry: &reg,
+            config: &config,
+            engines: &eng,
+        };
+        p.plan(from, to, false, None).unwrap()
+    }
+
+    #[test]
+    fn markdown_to_pdf_keeps_formatting_when_libreoffice_is_present() {
+        let p = plan_with(&[EngineKind::Pandoc, EngineKind::LibreOffice], "md", "pdf");
+        assert_eq!(p.route_ids, ["md-to-odt", "odt-to-pdf"]);
+        assert_eq!(p.fidelity, Fidelity::Lossy);
+    }
+
+    #[test]
+    fn markdown_to_pdf_falls_back_to_text_without_libreoffice() {
+        let p = plan_with(&[EngineKind::Pandoc], "md", "pdf");
+        assert_eq!(p.route_ids, ["md-to-txt", "txt-to-pdf"]);
+        assert_eq!(p.fidelity, Fidelity::Partial);
+    }
+
+    #[test]
+    fn direct_routes_win_over_chains() {
+        let all = [
+            EngineKind::Ffmpeg,
+            EngineKind::Pandoc,
+            EngineKind::LibreOffice,
+        ];
+        assert_eq!(plan_with(&all, "docx", "pdf").route_ids, ["docx-to-pdf"]);
+        assert_eq!(plan_with(&all, "png", "jpeg").route_ids, ["png-to-jpeg"]);
     }
 }

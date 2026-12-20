@@ -2473,7 +2473,7 @@ DEALINGS IN THE SOFTWARE.
 ```
 </details>
 
-<details><summary>adobe-cmap-parser 0.4.1, block2 0.6.2, crc-catalog 2.5.0, dlopen2 0.8.2, dlopen2_derive 0.4.3, objc2 0.6.5, objc2-encode 4.1.0, objc2-foundation 0.3.2, pathfinder_geometry 0.5.1, pathfinder_simd 0.5.7, pdf-extract 0.12.1, profiling 1.0.18, profiling-procmacros 1.0.18, type1-encoding-parser 0.1.1, webview2-com 0.39.1, webview2-com-macros 0.8.1, webview2-com-sys 0.39.1, zune-core 0.5.5</summary>
+<details><summary>adobe-cmap-parser 0.4.1, block2 0.6.2, crc-catalog 2.5.0, dlopen2 0.8.2, dlopen2_derive 0.4.3, objc2 0.6.5, objc2-encode 4.1.0, objc2-foundation 0.3.2, pathfinder_geometry 0.5.1, pathfinder_simd 0.5.7, pdf-extract 0.12.1, profiling 1.0.18, profiling-procmacros 1.0.18, type1-encoding-parser 0.1.1, webview2-com 0.39.1, webview2-com-macros 0.8.1, webview2-com-sys 0.39.1, zune-core 0.4.12</summary>
 
 ```text
 MIT License
@@ -4857,7 +4857,7 @@ DEALINGS IN THE SOFTWARE.
 ```
 </details>
 
-<details><summary>bitreader 0.3.11, codepage 0.1.3, embed_plist 1.2.2, encoding_rs 0.8.44, flacenc 0.5.1, hound 3.5.1, imgref 1.12.3, kurbo 0.11.3, kurbo 0.13.2, lzma-rust2 0.26.1, multiversion 0.8.1, multiversion-macros 0.8.1, multiversion_no_op 1.0.0, peniko 0.6.1, polycool 0.4.0, serialize-to-javascript 0.1.2, serialize-to-javascript-impl 0.1.2, sevenz-rust2 0.28.0, siphasher 1.0.5, static_assertions 1.1.0, target-features 0.1.6, tinyvec 1.13.3, utf8_iter 1.1.0, utf_types 1.0.0, zeroize 1.9.2, zeroize_derive 1.5.0, zune-inflate 0.2.55, zune-jpeg 0.4.21, zune-jpeg 0.5.17</summary>
+<details><summary>bitreader 0.3.11, codepage 0.1.3, embed_plist 1.2.2, encoding_rs 0.8.44, flacenc 0.5.1, hound 3.5.1, imgref 1.12.3, kurbo 0.11.3, kurbo 0.13.2, lzma-rust2 0.26.1, multiversion 0.8.1, multiversion-macros 0.8.1, multiversion_no_op 1.0.0, peniko 0.6.1, polycool 0.4.0, serialize-to-javascript 0.1.2, serialize-to-javascript-impl 0.1.2, sevenz-rust2 0.28.0, siphasher 1.0.5, static_assertions 1.1.0, target-features 0.1.6, tinyvec 1.13.3, utf8_iter 1.1.0, utf_types 1.0.0, zeroize 1.9.2, zeroize_derive 1.5.0, zune-core 0.5.5, zune-inflate 0.2.55, zune-jpeg 0.4.21, zune-jpeg 0.5.17</summary>
 
 ```text
 Apache License
@@ -23615,7 +23615,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 </details>
 
-<details><summary>zune-inflate 0.2.55, zune-jpeg 0.4.21, zune-jpeg 0.5.17</summary>
+<details><summary>zune-core 0.5.5, zune-inflate 0.2.55, zune-jpeg 0.4.21, zune-jpeg 0.5.17</summary>
 
 ```text
 MIT License
@@ -23642,7 +23642,7 @@ SOFTWARE.
 ```
 </details>
 
-<details><summary>zune-inflate 0.2.55, zune-jpeg 0.4.21, zune-jpeg 0.5.17</summary>
+<details><summary>zune-core 0.5.5, zune-inflate 0.2.55, zune-jpeg 0.4.21, zune-jpeg 0.5.17</summary>
 
 ```text
 zlib License

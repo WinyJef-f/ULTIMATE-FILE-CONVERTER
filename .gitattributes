@@ -1,0 +1,10 @@
+# Generated files are compared byte-for-byte by tests; keep LF everywhere
+# (Windows checkouts would otherwise convert to CRLF).
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.ico binary
+*.icns binary
+*.pdf binary
+*.wav binary
+*.zip binary

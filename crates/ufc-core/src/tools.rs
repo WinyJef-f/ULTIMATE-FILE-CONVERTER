@@ -273,6 +273,100 @@ pub fn pdf_split(
     Ok(outs)
 }
 
+/// What [`pdf_to_images`] renders.
+#[derive(Debug, Clone, Copy)]
+pub struct PageImages<'a> {
+    /// "png" (lossless) or "jpeg" (quality 90).
+    pub format: &'a str,
+    /// Render resolution, 36 to 600.
+    pub dpi: u32,
+    /// Same syntax as `pdf_split` ("1-3,5,8-"); None means every page.
+    pub pages: Option<&'a str>,
+}
+
+/// Renders PDF pages to images, one file per page (`<name>-p<n>.<ext>`).
+pub fn pdf_to_images(
+    input: &Path,
+    out_dir: &Path,
+    opts: &PageImages,
+    collision: Collision,
+    limits: &Limits,
+    cancel: &CancelToken,
+) -> Result<Vec<PathBuf>> {
+    let PageImages { format, dpi, pages } = *opts;
+    expect_format(input, &["pdf"])?;
+    let ext = match format {
+        "png" => "png",
+        "jpeg" | "jpg" => "jpg",
+        other => {
+            return Err(UfcError::invalid(format!(
+                "unsupported image format '{other}' (use png or jpeg)"
+            )));
+        }
+    };
+    if !(36..=600).contains(&dpi) {
+        return Err(UfcError::invalid("DPI must be between 36 and 600"));
+    }
+    let len = std::fs::metadata(input)
+        .map_err(|e| UfcError::io_at(input, e))?
+        .len();
+    if len > limits.max_in_memory_input_bytes {
+        return Err(UfcError::resource(
+            "PDF is larger than the in-memory input limit (Settings → Limits)",
+        ));
+    }
+    let data = std::fs::read(input).map_err(|e| UfcError::io_at(input, e))?;
+    let pdf = hayro::hayro_syntax::Pdf::new(std::sync::Arc::new(data)).map_err(|e| match e {
+        hayro::hayro_syntax::LoadPdfError::Decryption(_) => {
+            UfcError::unsupported("the PDF is encrypted; UFC does not remove PDF passwords")
+        }
+        other => UfcError::invalid(format!("could not parse PDF: {other:?}")),
+    })?;
+    let all = pdf.pages();
+    let total = all.len() as u32;
+    let ranges = match pages {
+        Some(r) => parse_ranges(r, total)?,
+        None => vec![(1, total)],
+    };
+    let mut outs = Vec::new();
+    for (a, b) in ranges {
+        for n in a..=b {
+            if cancel.is_cancelled() {
+                return Err(UfcError::cancelled());
+            }
+            let img =
+                crate::convert::pdf::rasterize(&all[n as usize - 1], dpi as f32, limits, cancel)?;
+            let (w, h) = (img.width(), img.height());
+            let dest = out_path(input, out_dir, &format!("-p{n}"), ext, collision)?;
+            write_atomic(&dest, |f| {
+                let mut buf = std::io::BufWriter::new(f);
+                let r = if ext == "png" {
+                    img.write_to(&mut buf, image::ImageFormat::Png)
+                } else {
+                    let rgb = image::DynamicImage::ImageRgb8(img.to_rgb8());
+                    rgb.write_with_encoder(image::codecs::jpeg::JpegEncoder::new_with_quality(
+                        &mut buf, 90,
+                    ))
+                };
+                r.map_err(|e| UfcError::internal(format!("image encode failed: {e}")))?;
+                buf.flush().map_err(|e| UfcError::io_at(&dest, e))
+            })?;
+            // Validate: the written file decodes to the rendered size.
+            let back = image::image_dimensions(&dest)
+                .map_err(|e| UfcError::validation(format!("{}: {e}", dest.display())))?;
+            if back != (w, h) {
+                let _ = std::fs::remove_file(&dest);
+                return Err(UfcError::validation(format!(
+                    "{} decodes to {back:?}, expected {w}×{h}",
+                    dest.display()
+                )));
+            }
+            outs.push(dest);
+        }
+    }
+    Ok(outs)
+}
+
 fn same_file(a: &Path, b: &Path) -> bool {
     match (a.canonicalize(), b.canonicalize()) {
         (Ok(x), Ok(y)) => x == y,

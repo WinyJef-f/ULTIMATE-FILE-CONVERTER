@@ -126,16 +126,29 @@ pub fn render_one(
     page: &hayro::hayro_syntax::page::Page,
     dpi: f32,
 ) -> Result<DynamicImage> {
+    rasterize(page, dpi, ctx.limits, ctx.cancel)
+}
+
+/// Renders one page at `dpi` on a white background, refusing sizes above the
+/// pixel limit before allocating.
+pub fn rasterize(
+    page: &hayro::hayro_syntax::page::Page,
+    dpi: f32,
+    limits: &crate::config::Limits,
+    cancel: &crate::jobs::CancelToken,
+) -> Result<DynamicImage> {
     use hayro::vello_cpu::color::palette::css::WHITE;
     let scale = dpi / 72.0;
     let (w, h) = page.render_dimensions();
     let (pw, ph) = ((w * scale).ceil(), (h * scale).ceil());
-    if pw >= 65_535.0 || ph >= 65_535.0 || (pw as u64 * ph as u64) > ctx.limits.max_image_pixels {
+    if pw >= 65_535.0 || ph >= 65_535.0 || (pw as u64 * ph as u64) > limits.max_image_pixels {
         return Err(UfcError::resource(format!(
             "page renders to {pw}×{ph} px at {dpi} DPI, above the safety limit; lower the DPI"
         )));
     }
-    ctx.check_cancel()?;
+    if cancel.is_cancelled() {
+        return Err(UfcError::cancelled());
+    }
     let cache = hayro::RenderCache::new();
     let settings = hayro::hayro_interpret::InterpreterSettings::default();
     let pix = hayro::render(

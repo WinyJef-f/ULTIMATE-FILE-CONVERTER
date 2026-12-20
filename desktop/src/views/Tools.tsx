@@ -3,11 +3,12 @@ import { open, save } from "@tauri-apps/plugin-dialog";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { api, baseName, dirName, errorText, type ToolRequest, type ToolResult } from "../api";
 
-type ToolId = "pdf_merge" | "pdf_split" | "strip_metadata" | "resize" | "extract" | "checksum";
+type ToolId = "pdf_merge" | "pdf_split" | "pdf_images" | "strip_metadata" | "resize" | "extract" | "checksum";
 
 const TOOLS: { id: ToolId; title: string; text: string; filters?: { name: string; extensions: string[] }[]; multi: boolean }[] = [
   { id: "pdf_merge", title: "Merge PDFs", text: "Combine PDFs, in the order listed, into one document.", filters: [{ name: "PDF", extensions: ["pdf"] }], multi: true },
   { id: "pdf_split", title: "Split PDF", text: "Save every page, or chosen page ranges, as separate PDFs.", filters: [{ name: "PDF", extensions: ["pdf"] }], multi: false },
+  { id: "pdf_images", title: "PDF to images", text: "Render every page, or chosen pages, as PNG or JPEG images.", filters: [{ name: "PDF", extensions: ["pdf"] }], multi: false },
   {
     id: "strip_metadata",
     title: "Remove metadata",
@@ -27,6 +28,8 @@ export function ToolsView() {
   const [keepIcc, setKeepIcc] = useState(true);
   const [maxW, setMaxW] = useState(1920);
   const [maxH, setMaxH] = useState(0);
+  const [imgFormat, setImgFormat] = useState<"png" | "jpeg">("png");
+  const [dpi, setDpi] = useState(150);
   const [busy, setBusy] = useState(false);
   const [results, setResults] = useState<ToolResult[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -63,6 +66,9 @@ export function ToolsView() {
       }
       case "pdf_split":
         req = { tool, input: files[0], pages: pages.trim() || null, output_dir: outDir };
+        break;
+      case "pdf_images":
+        req = { tool, input: files[0], pages: pages.trim() || null, format: imgFormat, dpi, output_dir: outDir };
         break;
       case "strip_metadata":
         req = { tool, inputs: files, keep_icc: keepIcc, output_dir: outDir };
@@ -152,6 +158,28 @@ export function ToolsView() {
               <input id="pages" placeholder="e.g. 1-3, 5, 8-" value={pages} onChange={(e) => setPages(e.target.value)} />
               <small className="muted">Empty: one PDF per page.</small>
             </div>
+          )}
+          {tool === "pdf_images" && (
+            <>
+              <div className="field">
+                <label htmlFor="img-pages">Pages (optional)</label>
+                <input id="img-pages" placeholder="e.g. 1-3, 5, 8-" value={pages} onChange={(e) => setPages(e.target.value)} />
+                <small className="muted">Empty: every page.</small>
+              </div>
+              <div className="row">
+                <div className="field">
+                  <label htmlFor="img-format">Format</label>
+                  <select id="img-format" value={imgFormat} onChange={(e) => setImgFormat(e.target.value as "png" | "jpeg")}>
+                    <option value="png">PNG (lossless)</option>
+                    <option value="jpeg">JPEG (smaller)</option>
+                  </select>
+                </div>
+                <div className="field">
+                  <label htmlFor="img-dpi">Resolution (DPI)</label>
+                  <input id="img-dpi" type="number" min={36} max={600} value={dpi} onChange={(e) => setDpi(Math.min(600, Math.max(36, Number(e.target.value))))} />
+                </div>
+              </div>
+            </>
           )}
           {tool === "strip_metadata" && (
             <label className="check">
