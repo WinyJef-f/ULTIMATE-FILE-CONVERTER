@@ -60,6 +60,10 @@ Commands (from the repository root):
   - All tests passed; Linux and macOS packages passed.
   - Windows NSIS passed the whole check: silent install, bundled engines found, context-menu verb registered, uninstall removed it.
   - Windows MSI timed out: the unquoted `/l*v` switch was lost and msiexec opened its usage dialog. Fixed in the next commit.
+- Run 50682104077 (f709722):
+  - All tests and all three package jobs passed.
+  - Windows NSIS passed again. The MSI installed silently, registered the verb, found the bundled engines and uninstalled cleanly.
+  - Caveat: the MSI reused the folder the NSIS test had recorded in the registry, so the check was ambiguous. The next commit gives the MSI its own `INSTALLDIR`, verifies the verb points there, and confirms the NSIS uninstall deletes its files.
 
 ## Blockers and things not verifiable here
 1. **Version number: resolved.** The owner chose 2.0.0 (the legacy app used `v1.0.0` to `v1.1.0`). Manifests, lock files, the CLI and docs say 2.0.0 (D-022).

@@ -70,7 +70,13 @@ for exe in "$BUNDLE"/nsis/*-setup.exe; do
   reg.exe query 'HKCU\Software\Classes\*\shell\UltimateFileConverter\command' > /dev/null
   echo "  context-menu verb registered"
   run env MSYS_NO_PATHCONV=1 "$WORK/nsis/uninstall.exe" /S
-  sleep 5 # the NSIS uninstaller re-launches itself from a temp copy
+  # The NSIS uninstaller re-launches itself from a temp copy: wait for it.
+  for _ in $(seq 30); do [ -e "$WORK/nsis/$BIN.exe" ] || break; sleep 2; done
+  if [ -e "$WORK/nsis/$BIN.exe" ]; then
+    echo "NSIS uninstall left $BIN.exe behind" >&2
+    exit 1
+  fi
+  echo "  uninstall removed the program files"
   if reg.exe query 'HKCU\Software\Classes\*\shell\UltimateFileConverter' > /dev/null 2>&1; then
     echo "context-menu verb left behind after uninstall" >&2
     exit 1
@@ -81,9 +87,19 @@ for msi in "$BUNDLE"/msi/*.msi; do
   log="$(cygpath -w "$WORK/msi.log" 2>/dev/null || echo "$WORK/msi.log")"
   # Verbatim switches, and '/l*v' quoted: unquoted, the * is a glob and the
   # switch vanished, so msiexec showed its usage dialog and waited.
-  run env MSYS_NO_PATHCONV=1 msiexec.exe /i "$(cygpath -w "$msi")" /qn '/l*v' "$log"
+  # An explicit INSTALLDIR: otherwise the MSI reuses the folder a previous
+  # (NSIS) install recorded in the registry, and the check is ambiguous.
+  msidir="$(cygpath -w "$WORK/msi")"
+  run env MSYS_NO_PATHCONV=1 msiexec.exe /i "$(cygpath -w "$msi")" /qn '/l*v' "$log" "INSTALLDIR=$msidir"
   installed=$(env MSYS_NO_PATHCONV=1 reg.exe query 'HKLM\Software\Classes\*\shell\UltimateFileConverter\command' /ve | sed -n 's/.*REG_SZ *"\(.*\.exe\)".*/\1/p')
   test -n "$installed" || { echo "MSI did not register the context-menu verb" >&2; exit 1; }
+  # Compare long, lower-case Windows paths (8.3 short names vary).
+  got=$(cygpath -w -l "$installed" | tr '[:upper:]' '[:lower:]')
+  want=$(cygpath -w -l "$WORK/msi" | tr '[:upper:]' '[:lower:]')
+  case "$got" in
+    "$want"\\*) echo "  MSI installed into its own folder" ;;
+    *) echo "MSI verb points to $installed, not into $msidir" >&2; exit 1 ;;
+  esac
   check_doctor msi "$(cygpath -u "$installed")"
   run env MSYS_NO_PATHCONV=1 msiexec.exe /x "$(cygpath -w "$msi")" /qn
   if reg.exe query 'HKLM\Software\Classes\*\shell\UltimateFileConverter' > /dev/null 2>&1; then
