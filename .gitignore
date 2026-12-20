@@ -36,3 +36,9 @@ Generated Files/
 # Editor backups
 *~
 *.swp
+
+# Rust / Node (rebuild)
+/target/
+node_modules/
+desktop/dist/
+/out/

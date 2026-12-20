@@ -1,0 +1,25 @@
+[package]
+name = "ufc-cli"
+description = "Command-line interface for Ultimate File Converter"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "ufc"
+path = "src/main.rs"
+
+[dependencies]
+ufc-core.workspace = true
+clap.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+anyhow.workspace = true
+ctrlc = "3.5"
+toml = "1.2"
+
+[dev-dependencies]
+tempfile.workspace = true

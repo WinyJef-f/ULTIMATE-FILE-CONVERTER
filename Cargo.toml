@@ -1,0 +1,28 @@
+[workspace]
+resolver = "3"
+members = ["crates/ufc-core", "crates/ufc-cli"]
+
+[workspace.package]
+version = "1.0.0"
+edition = "2024"
+license = "MIT"
+authors = ["Jeffrey Heiler and Ultimate File Converter contributors"]
+repository = "https://github.com/WinyJef-f/ULTIMATE-FILE-CONVERTER"
+rust-version = "1.89"
+
+[workspace.dependencies]
+ufc-core = { path = "crates/ufc-core" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+anyhow = "1"
+clap = { version = "4.6", features = ["derive"] }
+tempfile = "3.27"
+
+[profile.release]
+lto = "thin"
+codegen-units = 4
+strip = "debuginfo"
+
+[profile.dev.package."*"]
+opt-level = 2
