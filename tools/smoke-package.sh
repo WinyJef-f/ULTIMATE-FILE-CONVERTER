@@ -69,7 +69,9 @@ for exe in "$BUNDLE"/nsis/*-setup.exe; do
   check_doctor nsis "$WORK/nsis/$BIN.exe"
   reg.exe query 'HKCU\Software\Classes\*\shell\UltimateFileConverter\command' > /dev/null
   echo "  context-menu verb registered"
-  run env MSYS_NO_PATHCONV=1 "$WORK/nsis/uninstall.exe" /S
+  # /DELETEAPPDATA also removes the install-location key the NSIS uninstaller
+  # otherwise keeps; Tauri's MSI reuses that key over INSTALLDIR.
+  run env MSYS_NO_PATHCONV=1 "$WORK/nsis/uninstall.exe" /S /DELETEAPPDATA
   # The NSIS uninstaller re-launches itself from a temp copy: wait for it.
   for _ in $(seq 30); do [ -e "$WORK/nsis/$BIN.exe" ] || break; sleep 2; done
   if [ -e "$WORK/nsis/$BIN.exe" ]; then
@@ -87,8 +89,8 @@ for msi in "$BUNDLE"/msi/*.msi; do
   log="$(cygpath -w "$WORK/msi.log" 2>/dev/null || echo "$WORK/msi.log")"
   # Verbatim switches, and '/l*v' quoted: unquoted, the * is a glob and the
   # switch vanished, so msiexec showed its usage dialog and waited.
-  # An explicit INSTALLDIR: otherwise the MSI reuses the folder a previous
-  # (NSIS) install recorded in the registry, and the check is ambiguous.
+  # An explicit INSTALLDIR, checked below, so the doctor check runs the
+  # MSI's own copy and not a leftover of the NSIS test.
   msidir="$(cygpath -w "$WORK/msi")"
   run env MSYS_NO_PATHCONV=1 msiexec.exe /i "$(cygpath -w "$msi")" /qn '/l*v' "$log" "INSTALLDIR=$msidir"
   installed=$(env MSYS_NO_PATHCONV=1 reg.exe query 'HKLM\Software\Classes\*\shell\UltimateFileConverter\command' /ve | sed -n 's/.*REG_SZ *"\(.*\.exe\)".*/\1/p')

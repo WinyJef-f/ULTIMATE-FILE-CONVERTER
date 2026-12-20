@@ -64,6 +64,11 @@ Commands (from the repository root):
   - All tests and all three package jobs passed.
   - Windows NSIS passed again. The MSI installed silently, registered the verb, found the bundled engines and uninstalled cleanly.
   - Caveat: the MSI reused the folder the NSIS test had recorded in the registry, so the check was ambiguous. The next commit gives the MSI its own `INSTALLDIR`, verifies the verb points there, and confirms the NSIS uninstall deletes its files.
+- Run 50687360779 (361322a):
+  - All tests passed; Linux and macOS packages passed.
+  - The NSIS uninstall was confirmed to delete the program files and the verb.
+  - The MSI ignored the explicit `INSTALLDIR` and used the NSIS folder again. Cause, read from the tauri-bundler 2.11.1 templates: the NSIS uninstaller keeps `HKCU\Software\<manufacturer>\<product>` unless "Delete app data" (`/DELETEAPPDATA`) is chosen, and the MSI's `RegistrySearch` for `INSTALLDIR` prefers that key.
+  - This is upstream behaviour, harmless for users, and documented in LIMITATIONS. The smoke test now uninstalls NSIS with `/DELETEAPPDATA`.
 
 ## Blockers and things not verifiable here
 1. **Version number: resolved.** The owner chose 2.0.0 (the legacy app used `v1.0.0` to `v1.1.0`). Manifests, lock files, the CLI and docs say 2.0.0 (D-022).

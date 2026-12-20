@@ -53,6 +53,11 @@ lists the limits that cut across routes. Family-level gaps (HEIF, RAW, RAR,
     CI (LibreOffice routes are skipped there). Installers and the GUI on these
     systems have only been built and smoke-tested in CI, not used by a person.
 - **Windows 11 shows the context-menu entry under "Show more options".**
+- **Switching from the `.exe` installer to the `.msi` keeps the old folder.**
+  The `.exe` uninstaller keeps its install-location registry entry unless
+  "Delete app data" is ticked, and the MSI then installs into that folder
+  (standard Tauri installer behaviour). Tick "Delete app data" when
+  uninstalling to start clean. Use one installer type per machine.
 - **Windows on Arm runs the x64 Pandoc under emulation.** There is no native arm64 Pandoc build.
 - **The macOS Quick Action** may need enabling once in System Settings.
 - **The AppImage build** uses Tauri's linuxdeploy tooling, which is
