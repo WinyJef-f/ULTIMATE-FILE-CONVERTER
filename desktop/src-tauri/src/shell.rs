@@ -235,7 +235,7 @@ mod imp {
 mod imp {
     //! Classic per-user shell verb under HKCU\Software\Classes\*\shell. On
     //! Windows 11 it appears under "Show more options"; the top-level menu
-    //! requires an IExplorerCommand handler with package identity, which 1.0.0
+    //! requires an IExplorerCommand handler with package identity, which 2.0.0
     //! does not ship (see docs/PLATFORMS.md). The NSIS/MSI installers register
     //! the same keys; these functions let the app repair or remove them.
     use super::*;

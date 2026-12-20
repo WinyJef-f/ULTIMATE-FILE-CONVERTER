@@ -1,9 +1,9 @@
-# Format coverage and disposition (1.0.0)
+# Format coverage and disposition (2.0.0)
 
 The authoritative per-route list is [SUPPORT-MATRIX.md](SUPPORT-MATRIX.md),
 generated from the route registry and tested route by route
 (`crates/ufc-core/tests/routes.rs`). This page records, for every family in
-the product specification, what 1.0.0 supports, what it deliberately does
+the product specification, what 2.0.0 supports, what it deliberately does
 not, and why. Engines and licences: [ENGINES.md](ENGINES.md).
 
 Fidelity labels used everywhere:
@@ -47,7 +47,7 @@ video, image → sound, audio → spectrogram, and reversible byte containers
 | RAR | Excluded | The RAR decompression licence forbids using the code to recreate the compression algorithm and is not OSI-compatible. Open-source alternatives (libarchive) read only some RAR versions. |
 | 3D (OBJ, STL, PLY, glTF, GLB, FBX, 3MF) | Deferred | Needs a mesh library (for example Assimp) and a validation approach per format. FBX is proprietary. |
 | CAD (STEP, IGES, BREP, DXF) | Deferred | Needs Open CASCADE (LGPL with exception) and specialist validation. Conversions would be lossy in ways that are hard to state honestly. |
-| Scientific (Parquet, Arrow, FITS, HDF5, NetCDF) | Deferred | Typed columnar or array data with no faithful mapping to the supported data formats beyond CSV/JSON. Planned after 1.0.0, starting with Parquet/Arrow ↔ CSV/JSON. |
+| Scientific (Parquet, Arrow, FITS, HDF5, NetCDF) | Deferred | Typed columnar or array data with no faithful mapping to the supported data formats beyond CSV/JSON. Planned after 2.0.0, starting with Parquet/Arrow ↔ CSV/JSON. |
 | OCR | Excluded | Spec allows only deterministic, non-AI OCR; current open engines (Tesseract 4+) use learned LSTM models. |
 | DRM-protected media, password removal | Excluded | Never supported (SECURITY.md). |
 | Executables | Excluded | No conversion to or from executable formats. |

@@ -4,7 +4,7 @@
 
 Registry: **605** directed routes (593 standard, 12 experimental).
 
-A route is usable only when its engine is present. **Built-in** routes are compiled into the application and need nothing else. **FFmpeg** and **Pandoc** routes use the engine bundled with the release installers (see `docs/ENGINES.md` for which builds bundle them). **LibreOffice** routes need a LibreOffice installation and are *not* part of the 1.0.0 offline support claim. `ufc doctor` shows the engines on your system.
+A route is usable only when its engine is present. **Built-in** routes are compiled into the application and need nothing else. **FFmpeg** and **Pandoc** routes use the engine bundled with the release installers (see `docs/ENGINES.md` for which builds bundle them). **LibreOffice** routes need a LibreOffice installation and are *not* part of the offline support claim. `ufc doctor` shows the engines on your system.
 
 ## Routes by engine
 

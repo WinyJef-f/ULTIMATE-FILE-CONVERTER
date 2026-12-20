@@ -206,23 +206,28 @@ fn webm_falls_back_to_av1_without_libvpx() {
         eprintln!("skipped: FFmpeg not installed");
         return;
     };
-    for (hide, want) in [
-        (&["libvpx-vp9", "libvpx"][..], "av1"),
-        (&["libvpx-vp9", "libvpx", "libsvtav1"][..], "av1"),
-        (&["libvpx-vp9"][..], "vp8"),
+    // Hidden encoders per case. The expected codec follows the converter's
+    // fallback order (libvpx, then libsvtav1, then librav1e) over what this
+    // FFmpeg build really has: e.g. the Windows arm64 build lacks libvpx, so
+    // hiding only VP9 must give AV1 there and VP8 elsewhere.
+    for hide in [
+        &["libvpx-vp9", "libvpx"][..],
+        &["libvpx-vp9", "libvpx", "libsvtav1"][..],
+        &["libvpx-vp9"][..],
     ] {
         let e = Engines::discover(&EngineSearch::standard(
             std::env::var_os("UFC_ENGINE_DIR").map(Into::into),
             true,
         ))
         .without_ffmpeg_encoders(hide);
-        let enc = ["libsvtav1", "librav1e", "libvpx"]
+        let Some(enc) = ["libvpx", "libsvtav1", "librav1e"]
             .into_iter()
-            .find(|n| !hide.contains(n) && e.has_ffmpeg_encoder(n));
-        if enc.is_none() {
+            .find(|n| e.has_ffmpeg_encoder(n))
+        else {
             eprintln!("skipped {hide:?}: this FFmpeg has no fallback encoder");
             continue;
-        }
+        };
+        let want = if enc == "libvpx" { "vp8" } else { "av1" };
         let conv = Converter::new(
             Arc::new(Registry::new()),
             Config {

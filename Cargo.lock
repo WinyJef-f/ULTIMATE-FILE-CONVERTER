@@ -6697,7 +6697,7 @@ dependencies = [
 
 [[package]]
 name = "ufc-cli"
-version = "1.0.0"
+version = "2.0.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -6711,7 +6711,7 @@ dependencies = [
 
 [[package]]
 name = "ufc-core"
-version = "1.0.0"
+version = "2.0.0"
 dependencies = [
  "ab_glyph",
  "allsorts",
@@ -6762,7 +6762,7 @@ dependencies = [
 
 [[package]]
 name = "ufc-desktop"
-version = "1.0.0"
+version = "2.0.0"
 dependencies = [
  "serde",
  "serde_json",

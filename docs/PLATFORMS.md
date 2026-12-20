@@ -5,7 +5,7 @@ development environment (Linux x86_64) with recorded evidence;
 **CI** = covered by `.github/workflows/ci.yml` but not yet observed passing;
 **unverified** = implemented from platform documentation, not yet run on that platform.
 
-## Supported systems (1.0.0)
+## Supported systems (2.0.0)
 
 | Platform | Minimum | Architectures | Installers | Status |
 | --- | --- | --- | --- | --- |
@@ -68,7 +68,7 @@ inside each file manager.
 Known platform limits:
 - **Windows 11** shows classic verbs under **Show more options**
   (Shift+F10). A top-level entry needs an `IExplorerCommand` COM handler
-  with package identity (MSIX or a sparse package), which 1.0.0 does not ship.
+  with package identity (MSIX or a sparse package), which 2.0.0 does not ship.
 - With multiple files selected, Windows starts one process per file
   (`MultiSelectModel=Player`), and the single-instance handler collects them
   into one batch.

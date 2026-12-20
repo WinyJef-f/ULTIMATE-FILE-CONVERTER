@@ -38,7 +38,7 @@ conversions (Word/Excel/PowerPoint ↔ PDF) use LibreOffice if it is installed
 
 ## Install
 
-Version 1.0.0 has **not been published yet**. Installers are built by CI for
+Version 2.0.0 has **not been published yet**. Installers are built by CI for
 every commit: `.msi` and `.exe` for Windows, `.dmg` for macOS, and `.deb` and
 AppImage for Linux. Once a release is published, it will list installers for
 each platform together with `SHA256SUMS`, the SBOM and third-party notices.
@@ -130,6 +130,6 @@ DejaVu fonts, each under its own licence. See
 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) and the
 [SBOM](sbom.cdx.json).
 
-Created by WinyJef-f. Version 1.0.0 is a rewrite of the original
+Created by WinyJef-f. Version 2.0.0 is a rewrite of the original
 macOS (SwiftUI) and Windows (WinUI) apps around a single Rust core.
 The original code is preserved in [legacy/](legacy/).

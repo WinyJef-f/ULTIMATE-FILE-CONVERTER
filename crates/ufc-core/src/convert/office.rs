@@ -4,7 +4,7 @@
 //!   CSV/TSV → XLSX with rust_xlsxwriter. Cell values only (no formatting).
 //! * Layout conversions (LibreOffice, headless): DOC/DOCX/ODT/RTF, spreadsheets
 //!   and presentations to PDF and between Office formats. LibreOffice is
-//!   **not bundled** in 1.0.0; these routes work only where it is installed and
+//!   **not bundled**; these routes work only where it is installed and
 //!   are excluded from the offline support claim.
 
 use super::Ctx;
@@ -217,10 +217,11 @@ fn table_to_xlsx(ctx: &Ctx) -> Result<()> {
 }
 
 fn libreoffice(ctx: &Ctx) -> Result<()> {
-    let soffice = ctx
-        .engines
-        .path(EngineKind::LibreOffice)
-        .ok_or_else(|| UfcError::dependency("LibreOffice is not installed; Office layout conversions need it (it is not bundled in 1.0.0)"))?;
+    let soffice = ctx.engines.path(EngineKind::LibreOffice).ok_or_else(|| {
+        UfcError::dependency(
+            "LibreOffice is not installed; Office layout conversions need it (it is not bundled)",
+        )
+    })?;
     let filter = match (ctx.route.to, ctx.route.from) {
         ("pdf", _) => "pdf",
         ("docx", _) => "docx:MS Word 2007 XML",

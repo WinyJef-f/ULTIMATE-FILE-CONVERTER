@@ -1,7 +1,7 @@
 # Persistent state
 
 Branch: `rebuild/v1.0.0`, created from `main` at `e351f00`. `main` is untouched. Pushed to origin.
-Current milestone: M7 (release preparation). M0 to M6 are done. Release is blocked on owner decisions and credentials (see Blockers).
+Release version: **2.0.0** (owner decision, D-022). Current milestone: M7 (release preparation). M0 to M6 are done. Release is blocked on credentials and owner approval (see Blockers).
 Nothing has been merged or published.
 
 ## Status by milestone
@@ -45,10 +45,14 @@ Commands (from the repository root):
   - Passed: lint, ubuntu-24.04, ubuntu-24.04-arm, windows-2025, macos-15, macos-15-intel. Each ran the full test suite, with every FFmpeg/Pandoc route against the bundled engines; LibreOffice routes were skipped.
   - windows-11-arm failed: its FFmpeg has no libvpx, so the 7 WebM routes failed. Fixed in 83a9f03 (D-018).
   - The package job was skipped because the test job failed.
-- Run 50661317660 (83a9f03): see the update below.
+- Run 50661317660 (83a9f03): cancelled by the next push.
+- Run 50661876517 (13d62a6):
+  - windows-11-arm: every route passed with the bundled engines, including the 7 WebM routes, now encoded as AV1.
+  - The new fallback test failed: it expected VP8 where that build has no libvpx at all. Test bug, fixed in the next commit.
+  - Other jobs were cancelled by the next push.
 
 ## Blockers and things not verifiable here
-1. **Version number (owner decision).** Tag `v1.0.0` already exists, on a published legacy release (2026-05-29), and the latest legacy release is `v1.1.0`. Publishing the rebuild as 1.0.0 would collide with that tag and look older than v1.1.0. The code says 1.0.0, as the spec asks. Choose a version, for example 2.0.0, before tagging.
+1. **Version number: resolved.** The owner chose 2.0.0 (the legacy app used `v1.0.0` to `v1.1.0`). Manifests, lock files, the CLI and docs say 2.0.0 (D-022).
 2. **No code-signing or notarisation credentials** (Windows Authenticode, Apple Developer ID). The installers are unsigned.
 3. **Action SHA pinning (D-016).** This session's GitHub access cannot resolve commit SHAs of `actions/*`. Pin them before release.
 4. **GPL source for the bundled engines.** The release must attach, or offer, the FFmpeg and Pandoc corresponding source (docs/ENGINES.md). Not done, because there is no release.
@@ -56,7 +60,6 @@ Commands (from the repository root):
 6. **Environment limits:** GitHub release downloads return 403 here, so engines are pinned via PyPI wheels (D-013). LibreOffice is not bundled (D-003).
 
 ## Next actions
-1. The owner chooses the release version. Then bump `Cargo.toml`, `tauri.conf.json` and `package.json`, and finalise CHANGELOG.
-2. Pin action SHAs; add signing secrets if available.
-3. Tag a release candidate from CI artifacts. Generate `SHA256SUMS` over the artifacts. Attach the GPL source archives.
-4. After owner approval: merge `rebuild/v1.0.0` into `main`, and publish.
+1. Pin action SHAs; add signing secrets if available.
+2. Tag a release candidate (`v2.0.0-rc.1`) from CI artifacts. Generate `SHA256SUMS` over the artifacts. Attach the GPL source archives.
+3. After owner approval: merge `rebuild/v1.0.0` into `main`, and publish.

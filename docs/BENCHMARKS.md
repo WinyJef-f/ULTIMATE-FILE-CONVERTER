@@ -7,7 +7,7 @@ machine, not guarantees; rerun the script on your hardware. Peak memory is the l
 set of any single process involved (the `ufc` CLI or the engine it ran), across all runs.
 
 - Machine: Intel(R) Xeon(R) Processor, 4 logical CPUs, 16 GiB RAM, Linux 6.18.44-fc-v3140 (cloud VM)
-- ufc 1.0.0 release build; FFmpeg `ffmpeg version n9.0.2-17-g2a571b6068-20260930`; Pandoc `pandoc 3.9`
+- ufc release build (measured before the version number changed from 1.0.0 to 2.0.0; same code); FFmpeg `ffmpeg version n9.0.2-17-g2a571b6068-20260930`; Pandoc `pandoc 3.9`
 - Date: 2026-12-20
 
 | Conversion | Input | Output | Median | Range | Peak memory | Result |

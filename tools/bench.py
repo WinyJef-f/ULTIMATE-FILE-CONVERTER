@@ -170,7 +170,7 @@ def main() -> int:
             "machine, not guarantees; rerun the script on your hardware. Peak memory is the largest resident",
             "set of any single process involved (the `ufc` CLI or the engine it ran), across all runs.\n",
             f"- Machine: {cpu}, {os.cpu_count()} logical CPUs, {mem:.0f} GiB RAM, {platform.system()} {platform.release()} (cloud VM)",
-            f"- ufc {doctor.get('version', '1.0.0')} release build; FFmpeg `{eng.get('ffmpeg')}`; Pandoc `{eng.get('pandoc')}`",
+            f"- ufc {doctor.get('version', '?')} release build; FFmpeg `{eng.get('ffmpeg')}`; Pandoc `{eng.get('pandoc')}`",
             f"- Date: {time.strftime('%Y-%m-%d')}\n",
             "| Conversion | Input | Output | Median | Range | Peak memory | Result |",
             "| --- | --- | --- | --- | --- | --- | --- |",

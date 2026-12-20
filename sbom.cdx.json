@@ -7,7 +7,7 @@
   "component": {
    "type": "application",
    "name": "Ultimate File Converter",
-   "version": "1.0.0",
+   "version": "2.0.0",
    "licenses": [
     {
      "expression": "MIT"

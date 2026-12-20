@@ -66,3 +66,6 @@ Windows CI checked out generated docs with CRLF and the freshness tests failed. 
 
 ## D-021 (2026-12-20) PDF → images as a File Tool, not a route
 Multi-page PDF → PNG/JPEG produces one file per page, which does not fit the one-input/one-output route model. It is a File Tool (`ufc tool pdf-images`, desktop File Tools) with page ranges and 36–600 DPI, rendered by hayro under the pixel limit. The single-output `pdf-to-png`/`pdf-to-jpeg` routes keep rendering one chosen page (default page 1).
+
+## D-022 (2026-12-20) Release version 2.0.0
+The specification targets "1.0.0", but the previous application already published `v1.0.0` to `v1.1.0` (May 2026) from this repository. Reusing 1.0.0 would collide with an existing tag and sort below v1.1.0 for current users. The owner chose 2.0.0. Earlier entries that say "1.0.0" mean this release. The branch keeps its name `rebuild/v1.0.0`; the construction-kit specs and the M0 audit are left as written.

@@ -4,11 +4,10 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased] — rebuild, planned as 1.0.0
+## [2.0.0] — unreleased
 
-**Not released.** The version number is still open: the tag `v1.0.0` already
-belongs to a published release of the previous application (2026-05-29), and
-its latest release is `v1.1.0`. See `agent/STATE.md`.
+**Not released yet.** Version 2.0.0 because the previous application already
+published `v1.0.0` to `v1.1.0`.
 
 A ground-up rebuild. The previous macOS (SwiftUI) and Windows (WinUI 3) apps
 are preserved under `legacy/` with their Git history.

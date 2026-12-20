@@ -78,7 +78,7 @@ reader and writer (agent/DECISIONS.md D-009).
 ## Optional: LibreOffice
 
 Office layout formats (DOC, DOCX → PDF, ODT, XLS(X), PPT(X), ODS, ODP, RTF to
-and from PDF) need LibreOffice. It is not bundled in 1.0.0 (D-003, D-006):
+and from PDF) need LibreOffice. It is not bundled in 2.0.0 (D-003, D-006):
 its size and per-platform packaging need their own work. These routes are
 labelled **requires LibreOffice** in the app, the CLI and
 [SUPPORT-MATRIX.md](SUPPORT-MATRIX.md). They are not part of the offline

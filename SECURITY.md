@@ -87,7 +87,7 @@ with an `internal` error; the batch and the app keep running (unit test
   complex formats.** UFC limits what they may do (no network, no scripts,
   isolated working directory, killable process tree), but it cannot remove
   memory-safety bugs inside them. It does not sandbox them at the OS level
-  (no seccomp, AppContainer or App Sandbox profile in 1.0.0). Keep UFC
+  (no seccomp, AppContainer or App Sandbox profile in 2.0.0). Keep UFC
   updated: engine updates ship with UFC releases, pinned by hash in
   `engines/manifest.toml`.
 - **LibreOffice is not bundled.** If installed, the system copy is used, and

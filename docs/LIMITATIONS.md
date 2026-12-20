@@ -1,4 +1,4 @@
-# Known limitations (1.0.0)
+# Known limitations (2.0.0)
 
 Per-route fidelity (what each conversion keeps and drops) is stated in the
 app, in `ufc routes`, and in [SUPPORT-MATRIX.md](SUPPORT-MATRIX.md). This page
