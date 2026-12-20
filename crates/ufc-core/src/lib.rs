@@ -15,6 +15,7 @@ pub mod planner;
 pub mod route;
 pub mod tools;
 pub mod validate;
+pub mod view;
 
 pub use config::Config;
 pub use error::{ErrorKind, Result, UfcError};

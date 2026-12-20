@@ -310,17 +310,7 @@ fn run(cli: Cli) -> Result<ExitCode> {
 
 fn cmd_formats(app: &App, json: bool, category: Option<String>) -> Result<ExitCode> {
     let reg = &app.registry;
-    let list: Vec<_> = format::FORMATS
-        .iter()
-        .filter(|f| f.category != Category::Opaque)
-        .filter(|f| category.as_deref().is_none_or(|c| f.category.as_str() == c))
-        .map(|f| {
-            json!({
-                "id": f.id, "name": f.name, "category": f.category, "extensions": f.extensions,
-                "mime": f.mime, "read": reg.readable(f.id), "write": reg.writable(f.id),
-            })
-        })
-        .collect();
+    let list = ufc_core::view::formats(reg, category.as_deref());
     if json {
         println!("{}", serde_json::to_string_pretty(&list)?);
     } else {
@@ -361,29 +351,14 @@ fn cmd_routes(
     json: bool,
 ) -> Result<ExitCode> {
     let engines = app.engines();
-    let norm =
-        |s: Option<String>| s.map(|s| format::by_id(&s).map(|f| f.id.to_string()).unwrap_or(s));
-    let (from, to) = (norm(from), norm(to));
-    let rows: Vec<_> = app
-        .registry
-        .routes()
-        .iter()
-        .filter(|r| {
-            from.as_deref()
-                .is_none_or(|f| r.from == f || (experimental && r.from == "bin"))
-        })
-        .filter(|r| to.as_deref().is_none_or(|t| r.to == t))
-        .filter(|r| experimental || r.class == ufc_core::route::RouteClass::Standard)
-        .map(|r| {
-            let state = app.config.route_state(r);
-            json!({
-                "id": r.id, "from": r.from, "to": r.to, "class": r.class, "engine": r.engine,
-                "engine_available": engines.available(r.engine), "state": state,
-                "fidelity": r.fidelity, "reversible": r.reversible, "description": r.description,
-                "options": r.options, "validation": r.validation,
-            })
-        })
-        .collect();
+    let rows = ufc_core::view::routes(
+        &app.registry,
+        &app.config,
+        &engines,
+        from.as_deref(),
+        to.as_deref(),
+        experimental,
+    );
     if json {
         println!("{}", serde_json::to_string_pretty(&rows)?);
     } else {
@@ -806,27 +781,7 @@ fn known_route(app: &App, id: &str) -> Result<()> {
 fn cmd_doctor(app: &App, json: bool) -> Result<ExitCode> {
     let engines = app.engines();
     let reg = &app.registry;
-    let total = reg.routes().len();
-    let usable = reg
-        .routes()
-        .iter()
-        .filter(|r| {
-            engines.available(r.engine)
-                && app.config.route_state(r) == ufc_core::config::RouteState::Enabled
-        })
-        .count();
-    let report = json!({
-        "version": ufc_core::VERSION,
-        "os": std::env::consts::OS, "arch": std::env::consts::ARCH,
-        "config_path": app.config_path,
-        "data_dir": ufc_core::config::data_dir().ok(),
-        "experimental_enabled": app.config.experimental_enabled,
-        "engines": engines.statuses(),
-        "routes_total": total,
-        "routes_usable": usable,
-        "routes_disabled": app.config.disabled_routes.len(),
-        "network": "not used for conversion",
-    });
+    let report = ufc_core::view::doctor(reg, &app.config, &engines, &app.config_path);
     if json {
         println!("{}", serde_json::to_string_pretty(&report)?);
     } else {

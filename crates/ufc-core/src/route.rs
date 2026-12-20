@@ -15,7 +15,7 @@ pub enum RouteClass {
     Experimental,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Fidelity {
     /// The content is preserved exactly (pixels, samples, data model, bytes).
