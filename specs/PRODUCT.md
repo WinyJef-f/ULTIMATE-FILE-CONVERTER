@@ -1,0 +1,11 @@
+# Product contract
+A free, open-source, professional desktop utility: select files, choose output, convert locally. One product and shared engine across Windows, macOS, Linux. Full offline installers; size is not artificially capped. No local AI, transcription models, generative models, or cloud services. No runtime network dependency. Optional update checks only if explicitly enabled; manual GitHub updates are sufficient.
+
+## Required workflows
+Drag/drop files and folders, browse, mixed batch, per-file or global target, searchable formats, output directory, collision handling, progress, cancel, retry, reveal output, history with clear/delete, presets, light/dark/system themes, accessible keyboard navigation. Simple mode chooses safe defaults; advanced mode exposes supported codec, quality, dimensions, metadata, compression and route options. CLI uses the same engine and policies. No watched folders or local HTTP API required.
+
+## Conversion policy
+Standard mode is default: only verified conventional transformations (including standard extraction/rendering such as video to audio and PDF to image). Experimental master toggle OFF by default; TXT→PNG, PNG→MP4 and PNG→MP3 are experimental by product policy even if some are technically straightforward. When enabled, allow explicit route selection and explain semantics, loss and reversibility. Provide per-route enable/disable switches for both standard and experimental routes, category filters, search and reset. Disabled routes cannot be used by GUI, CLI or context menu; experimental master OFF overrides individual experimental enables. Persist preferences locally, migrate safely; never silently re-enable a disabled route. CLI may explicitly request experimental mode for a job only if master policy permits it. No arbitrary restrictions on legitimate files, but no promise of impossible transformations. No automatic execution of converted files.
+
+## Success
+A clean installation can perform advertised conversions without network or preinstalled engines. Users can discover real capabilities, see meaningful errors and recover. Performance claims must be benchmarked, not assumed. Maintain a consistent visual identity and retain original project attribution.
