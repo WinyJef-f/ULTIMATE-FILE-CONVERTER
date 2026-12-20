@@ -15,10 +15,18 @@ trap 'rm -rf "$WORK"' EXIT
 export HOME="$WORK/home" XDG_CONFIG_HOME="$WORK/home/.config" XDG_DATA_HOME="$WORK/home/.local/share"
 mkdir -p "$HOME"
 checked=0
+# Every install, query and uninstall gets a deadline: an installer that shows
+# a dialog on an unattended runner must fail the job, not hang it.
+run() {
+  local rc=0
+  if command -v timeout > /dev/null; then timeout 300 "$@" || rc=$?; else "$@" || rc=$?; fi
+  if [ "$rc" -eq 124 ]; then echo "timed out after 300 s: $*" >&2; fi
+  return "$rc"
+}
 
 check_doctor() { # <label> <executable>
   echo "== $1: $2 --doctor"
-  "$2" --doctor > "$WORK/doctor.json"
+  run "$2" --doctor > "$WORK/doctor.json"
   python3 - "$WORK/doctor.json" "$1" <<'EOF'
 import json, sys
 report = json.load(open(sys.argv[1]))
@@ -50,11 +58,12 @@ for app in "$BUNDLE"/macos/*.app; do
 done
 for exe in "$BUNDLE"/nsis/*-setup.exe; do
   dest="$(cygpath -w "$WORK/nsis" 2>/dev/null || echo "$WORK/nsis")"
-  "$exe" /S "/D=$dest"
+  # Git Bash turns a leading "/" into a path; "//" passes a literal "/".
+  run "$exe" //S "//D=$dest"
   check_doctor nsis "$WORK/nsis/$BIN.exe"
   reg.exe query 'HKCU\Software\Classes\*\shell\UltimateFileConverter\command' > /dev/null
   echo "  context-menu verb registered"
-  "$WORK/nsis/uninstall.exe" /S
+  run "$WORK/nsis/uninstall.exe" //S
   sleep 5 # the NSIS uninstaller re-launches itself from a temp copy
   if reg.exe query 'HKCU\Software\Classes\*\shell\UltimateFileConverter' > /dev/null 2>&1; then
     echo "context-menu verb left behind after uninstall" >&2
@@ -64,11 +73,11 @@ for exe in "$BUNDLE"/nsis/*-setup.exe; do
 done
 for msi in "$BUNDLE"/msi/*.msi; do
   log="$(cygpath -w "$WORK/msi.log" 2>/dev/null || echo "$WORK/msi.log")"
-  msiexec.exe //i "$(cygpath -w "$msi")" //qn //l*v "$log"
+  run msiexec.exe //i "$(cygpath -w "$msi")" //qn //l*v "$log"
   installed=$(reg.exe query 'HKLM\Software\Classes\*\shell\UltimateFileConverter\command' //ve | sed -n 's/.*REG_SZ *"\(.*\.exe\)".*/\1/p')
   test -n "$installed" || { echo "MSI did not register the context-menu verb" >&2; exit 1; }
   check_doctor msi "$(cygpath -u "$installed")"
-  msiexec.exe //x "$(cygpath -w "$msi")" //qn
+  run msiexec.exe //x "$(cygpath -w "$msi")" //qn
   if reg.exe query 'HKLM\Software\Classes\*\shell\UltimateFileConverter' > /dev/null 2>&1; then
     echo "context-menu verb left behind after MSI uninstall" >&2
     exit 1
