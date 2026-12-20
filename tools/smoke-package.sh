@@ -58,12 +58,18 @@ for app in "$BUNDLE"/macos/*.app; do
 done
 for exe in "$BUNDLE"/nsis/*-setup.exe; do
   dest="$(cygpath -w "$WORK/nsis" 2>/dev/null || echo "$WORK/nsis")"
-  # Git Bash turns a leading "/" into a path; "//" passes a literal "/".
-  run "$exe" //S "//D=$dest"
+  # Git Bash rewrites arguments that start with "/" as paths; switch that
+  # off so NSIS gets /S and /D= verbatim (/D must be last and unquoted).
+  run env MSYS_NO_PATHCONV=1 "$exe" /S "/D=$dest"
+  if [ ! -x "$WORK/nsis/$BIN.exe" ]; then
+    echo "NSIS did not install into $dest; found instead:" >&2
+    ls -la "$WORK/nsis" "${LOCALAPPDATA:-/nonexistent}/Ultimate File Converter" 2>&1 | head -20 >&2 || true
+    exit 1
+  fi
   check_doctor nsis "$WORK/nsis/$BIN.exe"
   reg.exe query 'HKCU\Software\Classes\*\shell\UltimateFileConverter\command' > /dev/null
   echo "  context-menu verb registered"
-  run "$WORK/nsis/uninstall.exe" //S
+  run env MSYS_NO_PATHCONV=1 "$WORK/nsis/uninstall.exe" /S
   sleep 5 # the NSIS uninstaller re-launches itself from a temp copy
   if reg.exe query 'HKCU\Software\Classes\*\shell\UltimateFileConverter' > /dev/null 2>&1; then
     echo "context-menu verb left behind after uninstall" >&2
