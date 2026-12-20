@@ -49,19 +49,19 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ],
-    "resources": {},
+    "resources": {
+      "engines/": "engines/"
+    },
     "externalBin": [],
     "linux": {
       "deb": {
-        "depends": [
-          "libwebkit2gtk-4.1-0",
-          "libgtk-3-0"
-        ]
+        "desktopTemplate": "linux/ultimate-file-converter.desktop.hbs"
       }
     },
     "windows": {
       "webviewInstallMode": {
-        "type": "embedBootstrapper"
+        "type": "offlineInstaller",
+        "silent": true
       },
       "nsis": {
         "installerHooks": "windows/hooks.nsh"
@@ -76,7 +76,7 @@
       }
     },
     "macOS": {
-      "minimumSystemVersion": "11.0"
+      "minimumSystemVersion": "12.0"
     }
   }
 }

@@ -236,7 +236,18 @@ impl Converter {
             duration_ms: 0,
             warnings: vec![],
         };
-        let outcome = self.run_inner(job, spec, cancel, emit, &mut res);
+        // Engines run inside the isolated job directory, so every path handed
+        // to them must be absolute; relative CLI arguments are resolved here.
+        let mut abs = spec.clone();
+        if let Ok(p) = std::path::absolute(&spec.input) {
+            abs.input = p;
+        }
+        if let Some(d) = &spec.output_dir
+            && let Ok(p) = std::path::absolute(d)
+        {
+            abs.output_dir = Some(p);
+        }
+        let outcome = self.run_inner(job, &abs, cancel, emit, &mut res);
         res.duration_ms = start.elapsed().as_millis() as u64;
         match outcome {
             Ok(state) => res.state = state,

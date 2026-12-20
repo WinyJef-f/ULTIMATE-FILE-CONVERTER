@@ -36,3 +36,18 @@ File Tools merge/split use lopdf 0.42, already linked through pdf-extract, so no
 
 ## D-011 (2026-12-20) Float images: linear ↔ sRGB, no tone mapping
 EXR/HDR are scene-linear. Converting to 8/16-bit formats clips to [0,1] and applies the sRGB transfer curve; 8-bit → EXR/HDR linearises. Verified against FFmpeg's EXR decoder (`-apply_trc iec61966_2_1`): RMSE 0.07 % vs source. Real tone mapping is out of scope for 1.0.0 and documented as a limitation.
+
+## D-012 (2026-12-20) Context-menu integration: per-user, launch-only
+Every platform registers a launcher that starts the app with the selected paths as separate argv entries (`desktop/src-tauri/src/shell.rs`). Linux: Nautilus script, Dolphin service menu, Nemo action, and a Thunar `uca.xml` entry that is merged with, and removed from, the user's own actions. Windows: a classic `*\shell` verb, in HKCU from NSIS and the app, and HKMU from the MSI so a per-machine install does not trip ICE57. macOS: a Finder Quick Action plus the open-documents event. A Windows 11 top-level entry needs an `IExplorerCommand` handler with package identity (MSIX or a sparse package), which is out of scope for 1.0.0: documented in docs/PLATFORMS.md. Alternatives rejected: a native shell-extension DLL in Explorer's process (crash and attack surface) and system-wide Linux files (needs root).
+
+## D-013 (2026-12-20) Engine binaries pinned via PyPI wheels
+GitHub release downloads are blocked here (403), and FFmpeg publishes no official binaries. The engines therefore come from PyPI wheels that carry them unchanged: `imageio-ffmpeg` 0.8.2 (FFmpeg 9.0.x, BtbN static GPLv3 builds) and `pypandoc_binary` 1.17 (official Pandoc 3.9). `engines/manifest.toml` pins each wheel's URL, size and SHA-256, plus the SHA-256 of the extracted executable taken from the wheel's RECORD. `tools/fetch-engines.py` verifies both and refuses on mismatch (tested by tampering a hash). Evidence: the Linux x86_64 binaries hash-match the ones the route suite ran with, and 605/605 routes passed (LibreOffice routes used the system install). Trade-off: provenance runs through the wheel packagers; release builds should be able to switch to direct upstream URLs once reachable, keeping the same executable hashes where the builds are identical. GPL source obligations: docs/ENGINES.md.
+
+## D-014 (2026-12-20) FFmpeg 9: explicit VP9 pixel format
+The route suite with the bundled FFmpeg 9.0.2 found gif→webm failing: FFmpeg 9 auto-selects `gbrap` for RGBA input and libvpx-vp9 rejects it. WebM output now always uses `-pix_fmt yuv420p` (the same as the MP4 branch, and the most widely playable). GIF transparency is not carried into WebM, which no route description claimed.
+
+## D-015 (2026-12-20) Offline WebView2, macOS 12 minimum, rlib-only desktop crate
+Windows installers embed the WebView2 offline installer, because the spec requires full offline installers and does not cap size. The macOS minimum is 12.0 because the pinned arm64 FFmpeg is built for macOS 12. The desktop library is built as `rlib` only: staticlib/cdylib exist for Tauri mobile targets, which are not built, and cost 3.5 GB per debug build.
+
+## D-016 (2026-12-20) CI actions pinned to major tags, not SHAs (open item)
+This session cannot resolve action commit SHAs: its GitHub access is scoped to this repository. The workflow uses only first-party `actions/*` at major tags, with `permissions: contents: read`, `persist-credentials: false` and Dependabot for actions. Before the 1.0.0 release, pin each action to a full commit SHA (supply-chain requirement).

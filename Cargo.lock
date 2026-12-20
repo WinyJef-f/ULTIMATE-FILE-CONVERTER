@@ -6772,6 +6772,7 @@ dependencies = [
  "tauri-plugin-opener",
  "tauri-plugin-single-instance",
  "ufc-core",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

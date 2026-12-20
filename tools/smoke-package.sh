@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+# Smoke-tests built installers: installs (or unpacks) each one into a
+# throwaway location, asks the installed app which engines it found
+# (`--doctor`), requires FFmpeg and Pandoc to come from the bundle, checks the
+# context-menu registration where the installer creates it, then uninstalls
+# and checks that it is gone.
+#   tools/smoke-package.sh target/release/bundle
+set -euo pipefail
+BUNDLE=${1:?usage: smoke-package.sh <bundle-dir>}
+BUNDLE=$(cd "$BUNDLE" && pwd)
+BIN=ultimate-file-converter
+WORK=$(mktemp -d)
+trap 'rm -rf "$WORK"' EXIT
+# Isolate config/history so the check never touches the runner's profile.
+export HOME="$WORK/home" XDG_CONFIG_HOME="$WORK/home/.config" XDG_DATA_HOME="$WORK/home/.local/share"
+mkdir -p "$HOME"
+checked=0
+
+check_doctor() { # <label> <executable>
+  echo "== $1: $2 --doctor"
+  "$2" --doctor > "$WORK/doctor.json"
+  python3 - "$WORK/doctor.json" "$1" <<'EOF'
+import json, sys
+report = json.load(open(sys.argv[1]))
+engines = {e["engine"]: e for e in report["engines"]}
+bad = []
+for name in ("ffmpeg", "pandoc"):
+    e = engines.get(name, {})
+    print(f"  {name:<8} available={e.get('available')} source={e.get('source')} version={(e.get('version') or '')[:60]}")
+    if not e.get("available") or str(e.get("source", "")).lower() != "bundled":
+        bad.append(name)
+print(f"  routes usable: {report.get('routes_usable')} of {report.get('routes_total')}")
+if bad:
+    sys.exit(f"{sys.argv[2]}: bundled engine(s) not found: {', '.join(bad)}")
+EOF
+  checked=$((checked + 1))
+}
+
+shopt -s nullglob
+for deb in "$BUNDLE"/deb/*.deb; do
+  dpkg-deb -x "$deb" "$WORK/deb"
+  check_doctor deb "$WORK/deb/usr/bin/$BIN"
+done
+for img in "$BUNDLE"/appimage/*.AppImage; do
+  chmod +x "$img"
+  APPIMAGE_EXTRACT_AND_RUN=1 check_doctor appimage "$img"
+done
+for app in "$BUNDLE"/macos/*.app; do
+  check_doctor app "$app/Contents/MacOS/$BIN"
+done
+for exe in "$BUNDLE"/nsis/*-setup.exe; do
+  dest="$(cygpath -w "$WORK/nsis" 2>/dev/null || echo "$WORK/nsis")"
+  "$exe" /S "/D=$dest"
+  check_doctor nsis "$WORK/nsis/$BIN.exe"
+  reg.exe query 'HKCU\Software\Classes\*\shell\UltimateFileConverter\command' > /dev/null
+  echo "  context-menu verb registered"
+  "$WORK/nsis/uninstall.exe" /S
+  sleep 5 # the NSIS uninstaller re-launches itself from a temp copy
+  if reg.exe query 'HKCU\Software\Classes\*\shell\UltimateFileConverter' > /dev/null 2>&1; then
+    echo "context-menu verb left behind after uninstall" >&2
+    exit 1
+  fi
+  echo "  uninstall removed the verb"
+done
+for msi in "$BUNDLE"/msi/*.msi; do
+  log="$(cygpath -w "$WORK/msi.log" 2>/dev/null || echo "$WORK/msi.log")"
+  msiexec.exe //i "$(cygpath -w "$msi")" //qn //l*v "$log"
+  installed=$(reg.exe query 'HKLM\Software\Classes\*\shell\UltimateFileConverter\command' //ve | sed -n 's/.*REG_SZ *"\(.*\.exe\)".*/\1/p')
+  test -n "$installed" || { echo "MSI did not register the context-menu verb" >&2; exit 1; }
+  check_doctor msi "$(cygpath -u "$installed")"
+  msiexec.exe //x "$(cygpath -w "$msi")" //qn
+  if reg.exe query 'HKLM\Software\Classes\*\shell\UltimateFileConverter' > /dev/null 2>&1; then
+    echo "context-menu verb left behind after MSI uninstall" >&2
+    exit 1
+  fi
+  echo "  MSI uninstall removed the verb"
+done
+
+test "$checked" -gt 0 || { echo "no installers found under $BUNDLE" >&2; exit 1; }
+echo "smoke test passed for $checked package(s)"

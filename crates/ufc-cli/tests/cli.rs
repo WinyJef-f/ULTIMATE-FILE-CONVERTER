@@ -245,3 +245,37 @@ fn doctor_reports_builtin_engine() {
         serde_json::from_slice(&e.ufc(&["doctor", "--json"]).stdout).unwrap();
     assert!(v.to_string().contains("builtin"), "{v}");
 }
+
+/// Relative input and output paths must work for routes that run an external
+/// engine inside the isolated job directory (regression: FFmpeg could not
+/// find `dir/file.wav` because it runs with the job directory as its cwd).
+#[test]
+fn relative_paths_reach_external_engines() {
+    let e = Env::new();
+    std::fs::create_dir(e.path("in")).unwrap();
+    std::fs::copy(fixture("wav.wav"), e.path("in/a b.wav")).unwrap();
+    let o = Command::new(env!("CARGO_BIN_EXE_ufc"))
+        .current_dir(e.dir.path())
+        .args([
+            "convert",
+            "in/a b.wav",
+            "--to",
+            "mp3",
+            "--output-dir",
+            "out",
+            "--json",
+        ])
+        .env("UFC_CONFIG", e.path("config.toml"))
+        .env("UFC_DATA_DIR", e.path("data"))
+        .output()
+        .unwrap();
+    let v: serde_json::Value = serde_json::from_slice(&o.stdout).unwrap();
+    let r = &v["results"][0];
+    if r["error"]["kind"] == "dependency_unavailable" {
+        eprintln!("skipped: FFmpeg not installed");
+        return;
+    }
+    assert_eq!(r["state"], "completed", "{r}");
+    assert!(e.path("out/a b.mp3").is_file());
+    assert_eq!(r["plan"]["route_ids"][0], "wav-to-mp3");
+}

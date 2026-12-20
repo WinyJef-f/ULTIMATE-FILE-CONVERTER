@@ -4,7 +4,8 @@
 //! is non-empty and the input is unchanged.
 //!
 //! Routes whose engine is not installed are reported as skipped. Set
-//! `UFC_REQUIRE_ENGINES=1` (release CI) to make a skip a failure.
+//! `UFC_REQUIRE_ENGINES=1` (every engine) or a list such as
+//! `UFC_REQUIRE_ENGINES=ffmpeg,pandoc` (release CI) to make those skips failures.
 //! Set `UFC_ROUTE_REPORT=<path>` to write a JSON report of every result.
 
 use std::collections::BTreeMap;
@@ -161,10 +162,18 @@ fn every_route_converts_its_fixture() {
         count("failed"),
         results.len()
     );
-    let require = std::env::var("UFC_REQUIRE_ENGINES").is_ok_and(|v| v == "1");
+    // "1" requires every engine; otherwise a comma list such as "ffmpeg,pandoc".
+    let norm = |s: &str| s.to_ascii_lowercase().replace(['_', '-', ' '], "");
+    let require = std::env::var("UFC_REQUIRE_ENGINES").unwrap_or_default();
+    let required = |engine: &str| {
+        require == "1"
+            || require
+                .split(',')
+                .any(|e| !e.trim().is_empty() && norm(e) == norm(engine))
+    };
     let bad: Vec<_> = results
         .iter()
-        .filter(|o| o.status == "failed" || (require && o.status == "skipped"))
+        .filter(|o| o.status == "failed" || (o.status == "skipped" && required(&o.engine)))
         .collect();
     for o in &bad {
         eprintln!("  {} {}: {}", o.status.to_uppercase(), o.route, o.detail);

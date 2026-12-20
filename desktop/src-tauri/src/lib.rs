@@ -72,11 +72,16 @@ impl AppState {
     }
 }
 
+/// `<resource dir>/engines` of the installed bundle (deb, AppImage, MSI/NSIS,
+/// .app), resolved by Tauri; set once at startup.
+static BUNDLED_ENGINES: std::sync::OnceLock<Option<PathBuf>> = std::sync::OnceLock::new();
+
 fn discover(config: &Config) -> Arc<Engines> {
-    Arc::new(Engines::discover(&EngineSearch::standard(
-        config.engine_dir.clone(),
-        config.allow_system_engines,
-    )))
+    let mut search = EngineSearch::standard(config.engine_dir.clone(), config.allow_system_engines);
+    if let Some(Some(dir)) = BUNDLED_ENGINES.get() {
+        search.bundled_dirs.insert(0, dir.clone());
+    }
+    Arc::new(Engines::discover(&search))
 }
 
 // ------------------------------------------------------------ info & settings
@@ -570,6 +575,23 @@ fn shell_integration_set(enabled: bool) -> CmdResult<Vec<shell::Integration>> {
 /// Installer / maintenance flags handled before any window is created.
 /// Returns an exit code when the process should end here.
 fn maintenance_flags(args: &[String]) -> Option<i32> {
+    const FLAGS: [&str; 4] = [
+        "--install-shell-integration",
+        "--uninstall-shell-integration",
+        "--shell-integration-status",
+        "--doctor",
+    ];
+    if !args.iter().any(|a| FLAGS.contains(&a.as_str())) {
+        return None;
+    }
+    // Release builds use the Windows GUI subsystem: borrow the console of the
+    // shell or installer that started us so the output is visible.
+    #[cfg(windows)]
+    unsafe {
+        windows_sys::Win32::System::Console::AttachConsole(
+            windows_sys::Win32::System::Console::ATTACH_PARENT_PROCESS,
+        );
+    }
     let report = |r: std::io::Result<Vec<PathBuf>>, verb: &str| match r {
         Ok(paths) => {
             for p in paths {
@@ -588,6 +610,18 @@ fn maintenance_flags(args: &[String]) -> Option<i32> {
     if args.iter().any(|a| a == "--uninstall-shell-integration") {
         return Some(report(shell::uninstall(), "removed"));
     }
+    if args.iter().any(|a| a == "--doctor") {
+        // Same report as `ufc doctor --json`, from the installed app's own
+        // engine search (used by packaging smoke tests).
+        let path = Config::default_path().unwrap_or_else(|_| PathBuf::from("ufc-config.toml"));
+        let config = Config::load_or_default(&path).unwrap_or_default();
+        let report = ufc_core::view::doctor(&Registry::new(), &config, &discover(&config), &path);
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&report).unwrap_or_default()
+        );
+        return Some(0);
+    }
     if args.iter().any(|a| a == "--shell-integration-status") {
         println!(
             "{}",
@@ -601,6 +635,12 @@ fn maintenance_flags(args: &[String]) -> Option<i32> {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let initial: Vec<String> = std::env::args().collect();
+    let context = tauri::generate_context!();
+    let _ = BUNDLED_ENGINES.set(
+        tauri::utils::platform::resource_dir(context.package_info(), &tauri::Env::default())
+            .ok()
+            .map(|d| d.join("engines")),
+    );
     if let Some(code) = maintenance_flags(&initial) {
         std::process::exit(code);
     }
@@ -664,7 +704,7 @@ pub fn run() {
             shell_integration_status,
             shell_integration_set,
         ])
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("error while starting Ultimate File Converter")
         .run(|_app, _event| {
             // macOS delivers Finder "Open With", drag onto the Dock icon and

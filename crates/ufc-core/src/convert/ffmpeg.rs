@@ -394,20 +394,47 @@ impl FfJob {
         self.args.extend(it.into_iter().map(Into::into));
         self
     }
-    fn run(mut self, ctx: &Ctx, to: &str) -> Result<()> {
+    fn run(self, ctx: &Ctx, to: &str) -> Result<()> {
+        self.run_info(ctx, to).map(|_| ())
+    }
+    fn run_info(mut self, ctx: &Ctx, to: &str) -> Result<FfInfo> {
         self.extend(["-progress", "pipe:1", "-nostats", "-f", muxer(to)]);
         self.push(ctx.output.as_os_str());
-        run_ffmpeg(ctx, &self.args)
+        run_ffmpeg_info(ctx, &self.args)
     }
 }
 
+/// Facts about the input that FFmpeg reports on stderr while converting.
+#[derive(Debug, Default, Clone, Copy)]
+struct FfInfo {
+    /// Sample rate of the first input audio stream.
+    input_sample_rate: Option<u32>,
+}
+
+/// `Stream #0:0: Audio: pcm_s16le ([1][0][0][0] / 0x0001), 22050 Hz, stereo, …`
+fn parse_audio_rate(line: &str) -> Option<u32> {
+    let rest = line.trim_start().strip_prefix("Stream #0:")?;
+    let audio = rest.split_once(": Audio: ")?.1;
+    audio
+        .split(", ")
+        .find_map(|f| f.strip_suffix(" Hz")?.trim().parse().ok())
+}
+
 pub fn run_ffmpeg(ctx: &Ctx, args: &[OsString]) -> Result<()> {
+    run_ffmpeg_info(ctx, args).map(|_| ())
+}
+
+fn run_ffmpeg_info(ctx: &Ctx, args: &[OsString]) -> Result<FfInfo> {
     let ff = ctx
         .engines
         .path(EngineKind::Ffmpeg)
         .ok_or_else(|| UfcError::dependency("FFmpeg is not available (see `ufc doctor`)"))?;
     let duration: Arc<Mutex<Option<f64>>> = Arc::new(Mutex::new(None));
     let d2 = duration.clone();
+    let info = Arc::new(Mutex::new(FfInfo::default()));
+    let info2 = info.clone();
+    // Input streams are printed before "Output #0"; ignore the output section.
+    let in_output = std::sync::atomic::AtomicBool::new(false);
     process::run_engine(
         ff,
         args,
@@ -428,6 +455,14 @@ pub fn run_ffmpeg(ctx: &Ctx, args: &[OsString]) -> Result<()> {
             }
         },
         move |line| {
+            use std::sync::atomic::Ordering::Relaxed;
+            if line.starts_with("Output #") {
+                in_output.store(true, Relaxed);
+            } else if !in_output.load(Relaxed)
+                && let Some(hz) = parse_audio_rate(line)
+            {
+                info2.lock().unwrap().input_sample_rate.get_or_insert(hz);
+            }
             if let Some(rest) = line.trim_start().strip_prefix("Duration: ")
                 && let Some(t) = rest.split(',').next()
                 && let Some(secs) = parse_hms(t.trim())
@@ -438,8 +473,8 @@ pub fn run_ffmpeg(ctx: &Ctx, args: &[OsString]) -> Result<()> {
                 }
             }
         },
-    )
-    .map(|_| ())
+    )?;
+    Ok(*info.lock().unwrap())
 }
 
 fn parse_hms(t: &str) -> Option<f64> {
@@ -469,7 +504,24 @@ fn convert_audio(ctx: &Ctx) -> Result<()> {
     let codec = audio_codec_args(ctx, to, "bitrate")?;
     job.extend(codec);
     common_audio_filters(ctx, &mut job);
-    job.run(ctx, to)
+    let info = job.run_info(ctx, to)?;
+    if to == "mp3" {
+        let rate = match ctx.opt("sample_rate") {
+            "source" | "" => info.input_sample_rate,
+            r => r.parse().ok(),
+        };
+        let asked = ctx.opt_i64("bitrate");
+        // MPEG-2/2.5 Layer III (sample rates below 32 kHz) tops out at 160 kbit/s.
+        if let Some(hz) = rate
+            && hz < 32_000
+            && asked > 160
+        {
+            ctx.warn(format!(
+                "MP3 at {hz} Hz is limited to 160 kbit/s; encoded at 160 kbit/s instead of {asked} (choose a 44100 or 48000 Hz sample rate for higher bitrates)"
+            ));
+        }
+    }
+    Ok(())
 }
 
 fn video_codec_args(ctx: &Ctx, to: &str) -> Result<Vec<String>> {
@@ -510,6 +562,10 @@ fn video_codec_args(ctx: &Ctx, to: &str) -> Result<Vec<String>> {
                 (ctx.opt_i64("quality") + 8).clamp(4, 63).to_string(),
                 "-b:v".into(),
                 "0".into(),
+                // Explicit: FFmpeg 9 otherwise picks gbrap for RGBA sources
+                // (e.g. GIF), which libvpx-vp9 rejects as non-standard.
+                "-pix_fmt".into(),
+                "yuv420p".into(),
             ]);
             v.extend([
                 "-row-mt".into(),
@@ -643,4 +699,18 @@ fn convert_to_gif(ctx: &Ctx) -> Result<()> {
     job.push(vf);
     job.extend(["-loop", "0"]);
     job.run(ctx, "gif")
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn parses_input_audio_rate() {
+        let l = "  Stream #0:0: Audio: pcm_s16le ([1][0][0][0] / 0x0001), 22050 Hz, stereo, s16, 705 kb/s";
+        assert_eq!(super::parse_audio_rate(l), Some(22050));
+        let v = "  Stream #0:0[0x1](und): Video: h264 (High), yuv420p, 64x48, 25 fps";
+        assert_eq!(super::parse_audio_rate(v), None);
+        let a =
+            "  Stream #0:1[0x2](und): Audio: aac (LC) (mp4a / 0x6134706D), 48000 Hz, stereo, fltp";
+        assert_eq!(super::parse_audio_rate(a), Some(48000));
+    }
 }
