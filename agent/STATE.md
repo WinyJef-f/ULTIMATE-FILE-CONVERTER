@@ -76,13 +76,18 @@ Commands (from the repository root):
   - Windows MSI: installed into its own folder, bundled engines, uninstall removed the verb.
   - Every package: 565/605 routes usable; the other 40 are LibreOffice and experimental.
   - Installers are uploaded as artifacts of this run, for owner testing.
+- Owner testing (2026-12-21): the macOS `.dmg` from that run showed "damaged and can't be opened". Cause: no bundle signature (D-024).
+- Run 50701082599 (ac57a64): **everything passed.**
+  - macOS is now ad-hoc signed. `codesign --verify --deep --strict` passes on the `.app` and on the app inside the mounted `.dmg` (`Signature=adhoc`). The doctor passes from the `.dmg`.
+  - Windows NSIS and MSI and Linux `.deb` and AppImage passed as before.
+  - Still unverified: whether macOS now offers "Open Anyway" on a real downloaded copy. Awaiting the owner.
 
 ## Blockers and things not verifiable here
 1. **Version number: resolved.** The owner chose 2.0.0 (the legacy app used `v1.0.0` to `v1.1.0`). Manifests, lock files, the CLI and docs say 2.0.0 (D-022).
 2. **No code-signing or notarisation credentials** (Windows Authenticode, Apple Developer ID). The installers are unsigned.
 3. **Action SHA pinning (D-016).** This session's GitHub access cannot resolve commit SHAs of `actions/*`. Pin them before release.
 4. **GPL source for the bundled engines.** The release must attach, or offer, the FFmpeg and Pandoc corresponding source (docs/ENGINES.md). Not done, because there is no release.
-5. **Not tested by a person:** Windows and macOS installers and GUIs (CI smoke tests pass; owner testing in progress with the artifacts of run 50692849655); the Windows Explorer verb and the macOS Quick Action in a real session; AppImage (CI only); Linux arm64 packages.
+5. **Not tested by a person:** Windows and macOS installers and GUIs (CI smoke tests pass; owner testing in progress with the artifacts of run 50701082599); the Windows Explorer verb and the macOS Quick Action in a real session; AppImage (CI only); Linux arm64 packages.
 6. **Environment limits:** GitHub release downloads return 403 here, so engines are pinned via PyPI wheels (D-013). LibreOffice is not bundled (D-003).
 
 ## Next actions
