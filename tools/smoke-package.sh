@@ -53,8 +53,31 @@ for img in "$BUNDLE"/appimage/*.AppImage; do
   chmod +x "$img"
   APPIMAGE_EXTRACT_AND_RUN=1 check_doctor appimage "$img"
 done
+# macOS reports a downloaded app whose bundle is not fully signed as
+# "damaged". Builds are ad-hoc signed (signingIdentity "-"): require a valid
+# signature over the whole bundle, in the .app and inside the .dmg.
+check_signature() { # <app>
+  codesign --verify --deep --strict --verbose=2 "$1" 2>&1 | sed 's/^/  /'
+  codesign -dv "$1" 2>&1 | grep -E '^(Signature|CodeDirectory)' | sed 's/^/  /'
+}
 for app in "$BUNDLE"/macos/*.app; do
+  check_signature "$app"
   check_doctor app "$app/Contents/MacOS/$BIN"
+done
+for dmg in "$BUNDLE"/dmg/*.dmg; do
+  echo "== dmg: $dmg"
+  hdiutil verify -quiet "$dmg"
+  mnt=$(mktemp -d)
+  hdiutil attach -nobrowse -readonly -mountpoint "$mnt" "$dmg" > /dev/null
+  set +e
+  ( set -e
+    app=$(ls -d "$mnt"/*.app)
+    check_signature "$app"
+    check_doctor dmg "$app/Contents/MacOS/$BIN" )
+  rc=$?
+  set -e
+  hdiutil detach "$mnt" > /dev/null
+  [ "$rc" -eq 0 ] || exit "$rc"
 done
 for exe in "$BUNDLE"/nsis/*-setup.exe; do
   dest="$(cygpath -w "$WORK/nsis" 2>/dev/null || echo "$WORK/nsis")"

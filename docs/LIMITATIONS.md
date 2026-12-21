@@ -43,7 +43,7 @@ lists the limits that cut across routes. Family-level gaps (HEIF, RAW, RAR,
 
 ## Platforms
 
-- **Release builds are unsigned.** Windows SmartScreen and macOS Gatekeeper will warn (see PLATFORMS.md).
+- **Release builds have no developer signature.** Windows SmartScreen warns, and macOS needs "Open Anyway" once (macOS builds are ad-hoc signed). See PLATFORMS.md.
 - **Verified so far:**
   - Linux x86_64 in development: the full route suite, the `.deb` installed
     and uninstalled, and the GUI driven on Xvfb.

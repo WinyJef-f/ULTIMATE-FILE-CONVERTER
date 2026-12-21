@@ -33,9 +33,16 @@ Reasons for the minimums:
 
 ## Signing (external blocker)
 
-Builds from CI are **unsigned**:
-- Windows SmartScreen will warn.
-- macOS Gatekeeper will refuse the app until it is allowed in System Settings → Privacy & Security.
+Builds from CI are **not signed with a developer certificate**:
+- **Windows:** SmartScreen warns. Click "More info", then "Run anyway".
+- **macOS:** the app is ad-hoc signed (`signingIdentity: "-"`). It has a
+  complete signature, but not one Apple can trace to a developer.
+  - Gatekeeper refuses the first launch. Allow it once in System Settings →
+    Privacy & Security → "Open Anyway".
+  - Alternatively, after copying the app to Applications, run
+    `xattr -dr com.apple.quarantine "/Applications/Ultimate File Converter.app"`.
+  - Builds before 2026-12-21 had no bundle signature, and macOS called them
+    "damaged". The `xattr` command above also opens those.
 
 Signing needs an Authenticode certificate (Windows) and an Apple Developer ID
 plus notarization credentials (macOS). These belong to the project owner and
